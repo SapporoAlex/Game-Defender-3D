@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Defender: Hold the Line</title>
+<link rel="icon" href="assets/icon.jpg" />
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #fff;
+    font-family: Impact, "Arial Narrow Bold", "Helvetica Neue Condensed Bold", sans-serif; }
+  canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .shadow { text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.8); }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud.hidden, .hidden { display: none !important; }
+
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+  #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(255,255,255,.9); box-shadow: 0 0 2px #000; }
+  #crosshair::before { left: 12px; top: 0; width: 2px; height: 26px; clip-path: polygon(0 0,100% 0,100% 36%,0 36%,0 64%,100% 64%,100% 100%,0 100%); }
+  #crosshair::after { top: 12px; left: 0; height: 2px; width: 26px; clip-path: polygon(0 0,36% 0,36% 100%,0 100%,64% 0,100% 0,100% 100%,64% 100%); }
+  #crosshair.ads { transform: scale(.55); }
+  #hit { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; opacity: 0; transition: opacity .15s; }
+  #hit::before, #hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 40px; margin: -20px 0 0 -2px; background: #fff; transform: rotate(45deg); }
+  #hit::after { transform: rotate(-45deg); }
+  #hit.on { opacity: 1; transition: none; }
+  #hit.head::before, #hit.head::after { background: #ff3b30; }
+
+  .panel { position: absolute; font-size: 22px; letter-spacing: .5px; }
+  #tl { left: 18px; top: 14px; width: 260px; }
+  #tc { left: 50%; top: 12px; transform: translateX(-50%); text-align: center; width: 520px; }
+  #tr { right: 16px; top: 14px; }
+  #bl { left: 18px; bottom: 18px; width: 300px; }
+  #br { right: 22px; bottom: 18px; text-align: right; }
+  .bar { height: 14px; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.85); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; width: 100%; background: #4ade80; transition: width .12s; }
+  #lineBar > i { background: #38bdf8; }
+  #hpBar > i { background: #4ade80; }
+  #bossBar > i { background: #ef4444; }
+  #boss { margin-top: 8px; }
+  #wave { font-size: 30px; }
+  #sub { font-size: 18px; opacity: .9; }
+  #ammo { font-size: 54px; line-height: 1; }
+  #ammo small { font-size: 24px; opacity: .8; }
+  #kit { font-size: 19px; color: #e5e7eb; margin-top: 6px; }
+  #order { font-size: 20px; color: #fde68a; margin-top: 4px; }
+  #squad { font-size: 20px; margin-top: 8px; }
+  #mini { border: 2px solid rgba(255,255,255,.8); background: rgba(10,25,10,.55); border-radius: 4px; display: block; }
+  #msg { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-size: 56px; opacity: 0; transition: opacity .4s; }
+  #msg.on { opacity: 1; }
+  #hurt { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(200,0,0,.75) 100%); opacity: 0; }
+  #prompt { position: absolute; left: 50%; top: 82%; transform: translateX(-50%); font-size: 28px; color: #fff; background: rgba(0,0,0,.45); padding: 0 14px; border-radius: 4px; }
+  #prompt:empty { display: none; }
+  #reload { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); font-size: 26px; color: #fde68a; opacity: 0; }
+
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
+    background: radial-gradient(ellipse at center, rgba(5,12,30,.55), rgba(0,0,0,.88)); text-align: center; z-index: 5; }
+  #overlay h1 { font-size: 92px; margin: 0; letter-spacing: 2px; color: #ffe14d; text-shadow: 0 4px 0 #1c4fa0, 0 0 30px rgba(0,0,0,.8); }
+  #overlay h2 { font-size: 36px; margin: 4px 0 18px; font-weight: normal; }
+  #overlay td[colspan] { max-width: 680px; line-height: 1.9; }
+  #overlay p { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 17px; max-width: 640px; line-height: 1.5; margin: 6px 0; color: #dbe4f3; }
+  #overlay table { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 16px; color: #dbe4f3; text-align: left; margin: 10px 0 22px; border-spacing: 18px 4px; }
+  #overlay td b { color: #fff; background: rgba(255,255,255,.14); border-radius: 4px; padding: 1px 8px; font-weight: 600; }
+  #go { font-family: Impact, sans-serif; font-size: 34px; padding: 10px 46px; background: #ffe14d; color: #12234a; border: 0; border-radius: 6px; cursor: pointer; letter-spacing: 1px; user-select: none; }
+  #go:hover { background: #fff08a; }
+  #loading { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; font-size: 34px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" class="hidden shadow">
+  <div id="hurt"></div>
+  <div id="crosshair"></div>
+  <div id="hit"></div>
+  <div id="msg"></div>
+  <div id="reload">RELOADING…</div>
+  <div id="prompt"></div>
+
+  <div class="panel" id="tl">
+    <div>LINE <span id="lineTxt"></span></div>
+    <div class="bar" id="lineBar"><i></i></div>
+  </div>
+  <div class="panel" id="tc">
+    <div id="wave"></div>
+    <div id="sub"></div>
+    <div id="boss" class="hidden"><div>COMMANDER</div><div class="bar" id="bossBar"><i></i></div></div>
+  </div>
+  <div class="panel" id="tr"><canvas id="mini" width="150" height="190"></canvas></div>
+  <div class="panel" id="bl">
+    <div>HEALTH <span id="hpTxt"></span></div>
+    <div class="bar" id="hpBar"><i></i></div>
+    <div id="squad"></div>
+  </div>
+  <div class="panel" id="br">
+    <div id="ammo"></div>
+    <div id="kit"></div>
+    <div id="order"></div>
+  </div>
+</div>
+
+<div id="overlay">
+  <h1>HOLD THE LINE</h1>
+  <h2 id="ovSub">Level 1 — Field</h2>
+  <p id="ovText">Enemy waves are advancing on your position. Lead your squad, keep them from crossing the line behind you, and break their commander.</p>
+  <table>
+    <tr><td><b>W A S D</b> move</td><td><b>Shift</b> sprint</td><td><b>Mouse</b> aim</td></tr>
+    <tr><td><b>Click</b> fire</td><td><b>Right-click</b> aim</td><td><b>R</b> reload</td></tr>
+    <tr><td><b>1</b> rifle <b>2</b> pistol <b>3</b> shovel</td><td><b>Wheel</b> cycle weapon</td><td><b>V</b> shovel strike</td></tr>
+    <tr><td><b>G</b> grenade</td><td><b>T</b> place mine</td><td><b>E</b> crate / vehicle</td></tr>
+    <tr><td><b>Z</b> <b>X</b> <b>C</b> squad orders</td><td><b>Q</b> strike drone</td><td><b>F</b> bomber drone</td></tr>
+    <tr><td><b>N</b> start wave early</td><td><b>H</b> first / third person</td><td><b>P</b> / <b>Esc</b> pause</td></tr>
+    <tr><td colspan="3">🎮 Xbox: <b>LS</b> move · <b>RS</b> aim · <b>RT</b> fire · <b>LT</b> aim · <b>A</b> use · <b>B</b> shovel · <b>X</b> reload · <b>Y</b> swap weapon · <b>LB</b> mine · <b>RB</b> grenade · <b>D-pad</b> ↑ strike drone ↓ start wave ← squad order · <b>Back</b> bomber · <b>Start</b> pause</td></tr>
+  </table>
+  <button id="go">START</button>
+</div>
+<div id="loading">Loading…</div>
+
+<script src="three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
