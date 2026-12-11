@@ -19,6 +19,14 @@
   #crosshair::before { left: 12px; top: 0; width: 2px; height: 26px; clip-path: polygon(0 0,100% 0,100% 36%,0 36%,0 64%,100% 64%,100% 100%,0 100%); }
   #crosshair::after { top: 12px; left: 0; height: 2px; width: 26px; clip-path: polygon(0 0,36% 0,36% 100%,0 100%,64% 0,100% 0,100% 100%,64% 100%); }
   #crosshair.ads { transform: scale(.55); }
+  #nv { position: absolute; inset: 0; pointer-events: none; background:
+      radial-gradient(circle at 50% 50%, transparent 38%, rgba(0,12,0,.55) 62%, #000 82%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px); animation: nvflick .12s steps(2) infinite; }
+  @keyframes nvflick { 50% { opacity: .93; } }
+  #scope { position: absolute; inset: 0; pointer-events: none; }
+  #scope svg { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  #scope.rifle #sc-rifle, #scope.pistol #sc-pistol { display: block; }
+
   #hit { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; opacity: 0; transition: opacity .15s; }
   #hit::before, #hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 40px; margin: -20px 0 0 -2px; background: #fff; transform: rotate(45deg); }
   #hit::after { transform: rotate(-45deg); }
@@ -54,6 +62,7 @@
 
   #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
     background: radial-gradient(ellipse at center, rgba(5,12,30,.55), rgba(0,0,0,.88)); text-align: center; z-index: 5; }
+  #overlay h1 small { display: block; font-size: 0.34em; letter-spacing: 10px; margin-top: 4px; color: #fff; text-shadow: 0 2px 0 #1c4fa0, 0 0 16px rgba(0,0,0,.8); }
   #overlay h1 { font-size: 92px; margin: 0; letter-spacing: 2px; color: #ffe14d; text-shadow: 0 4px 0 #1c4fa0, 0 0 30px rgba(0,0,0,.8); }
   #overlay h2 { font-size: 36px; margin: 4px 0 18px; font-weight: normal; }
   #overlay td[colspan] { max-width: 680px; line-height: 1.9; }
@@ -70,6 +79,27 @@
 
 <div id="hud" class="hidden shadow">
   <div id="hurt"></div>
+  <div id="scope" class="hidden">
+    <!-- ACOG-style 3.4x scope: black tube, chevron reticle with range ticks -->
+    <svg id="sc-rifle" viewBox="-160 -100 320 200" preserveAspectRatio="xMidYMid slice">
+      <defs><mask id="scm"><rect x="-400" y="-300" width="800" height="600" fill="#fff"/><circle r="94" fill="#000"/></mask></defs>
+      <rect x="-400" y="-300" width="800" height="600" fill="#000" mask="url(#scm)"/>
+      <circle r="94" fill="none" stroke="#111" stroke-width="3"/>
+      <circle r="91" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/>
+      <g stroke="#000" stroke-width="0.7" fill="none"><line x1="-90" y1="0" x2="-14" y2="0"/><line x1="14" y1="0" x2="90" y2="0"/><line x1="0" y1="-90" x2="0" y2="-14"/></g>
+      <path d="M0 -4 L-9 9 M0 -4 L9 9" stroke="#ff2a1a" stroke-width="1.6" fill="none"/>
+      <g stroke="#ff2a1a" stroke-width="1.1"><line x1="-6" y1="20" x2="6" y2="20"/><line x1="-6" y1="32" x2="6" y2="32"/><line x1="-6" y1="45" x2="6" y2="45"/><line x1="-6" y1="59" x2="6" y2="59"/></g>
+      <circle r="0.9" fill="#ff2a1a"/>
+    </svg>
+    <!-- pistol iron sights: rear notch + front post, mild zoom -->
+    <svg id="sc-pistol" viewBox="0 0 160 100" preserveAspectRatio="xMidYMax slice">
+      <rect x="-20" y="91" width="200" height="12" fill="#0a0a0a"/>
+      <path d="M57 91 L57 68 L72 68 L72 91 Z M88 91 L88 68 L103 68 L103 91 Z" fill="#0a0a0a"/>
+      <rect x="77.2" y="49" width="5.6" height="42" fill="#0a0a0a"/><rect x="78.6" y="51" width="2.8" height="2.8" fill="#f5f5f5"/>
+      <rect x="62" y="70" width="2.4" height="2.4" fill="#f5f5f5"/><rect x="95.6" y="70" width="2.4" height="2.4" fill="#f5f5f5"/>
+    </svg>
+  </div>
+  <div id="nv" class="hidden"></div>
   <div id="crosshair"></div>
   <div id="hit"></div>
   <div id="msg"></div>
@@ -99,7 +129,7 @@
 </div>
 
 <div id="overlay">
-  <h1>HOLD THE LINE</h1>
+  <h1>DEFENDER<small>HOLD THE LINE</small></h1>
   <h2 id="ovSub">Level 1 — Field</h2>
   <p id="ovText">Enemy waves are advancing on your position. Lead your squad, keep them from crossing the line behind you, and break their commander.</p>
   <table>
@@ -108,8 +138,8 @@
     <tr><td><b>1</b> rifle <b>2</b> pistol <b>3</b> shovel</td><td><b>Wheel</b> cycle weapon</td><td><b>V</b> shovel strike</td></tr>
     <tr><td><b>G</b> grenade</td><td><b>T</b> place mine</td><td><b>E</b> crate / vehicle</td></tr>
     <tr><td><b>Z</b> <b>X</b> <b>C</b> squad orders</td><td><b>Q</b> strike drone</td><td><b>F</b> bomber drone</td></tr>
-    <tr><td><b>N</b> start wave early</td><td><b>H</b> first / third person</td><td><b>P</b> / <b>Esc</b> pause</td></tr>
-    <tr><td colspan="3">🎮 Xbox: <b>LS</b> move · <b>RS</b> aim · <b>RT</b> fire · <b>LT</b> aim · <b>A</b> use · <b>B</b> shovel · <b>X</b> reload · <b>Y</b> swap weapon · <b>LB</b> mine · <b>RB</b> grenade · <b>D-pad</b> ↑ strike drone ↓ start wave ← squad order · <b>Back</b> bomber · <b>Start</b> pause</td></tr>
+    <tr><td><b>N</b> start wave early</td><td><b>H</b> view · <b>B</b> night vision</td><td><b>P</b> / <b>Esc</b> pause</td></tr>
+    <tr><td colspan="3">🎮 Xbox: <b>LS</b> move · <b>RS</b> aim · <b>RT</b> fire · <b>LT</b> aim · <b>A</b> use · <b>B</b> shovel · <b>X</b> reload · <b>Y</b> swap weapon · <b>LB</b> mine · <b>RB</b> grenade · <b>D-pad</b> ↑ strike drone ↓ start wave ← squad order → night vision · <b>Back</b> bomber · <b>Start</b> pause</td></tr>
   </table>
   <button id="go">START</button>
 </div>
