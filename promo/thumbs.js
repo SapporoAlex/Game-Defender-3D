@@ -89,9 +89,73 @@
     }
   }
 
+  // square site tile: the name as big as it can go, readable at 500 px
+  function squareTitle(cx, W, H) {
+    let gr = cx.createLinearGradient(0, 0, 0, H * 0.62);
+    gr.addColorStop(0, "rgba(4,8,16,0.92)"); gr.addColorStop(0.75, "rgba(4,8,16,0.55)"); gr.addColorStop(1, "rgba(4,8,16,0)");
+    cx.fillStyle = gr; cx.fillRect(0, 0, W, H * 0.62);
+    gr = cx.createLinearGradient(0, H, 0, H * 0.8);
+    gr.addColorStop(0, "rgba(4,8,16,0.6)"); gr.addColorStop(1, "rgba(4,8,16,0)");
+    cx.fillStyle = gr; cx.fillRect(0, H * 0.8, W, H * 0.2);
+    if (icon.complete) cx.drawImage(icon, W / 2 - 95, 46, 190, 190);
+    const big = (txt, y, size, fill) => {
+      cx.save();
+      cx.font = `bold ${size}px ${FONT}`; cx.textAlign = "center";
+      cx.lineJoin = "round"; cx.lineWidth = size * 0.1; cx.strokeStyle = "rgba(0,0,0,0.9)";
+      cx.shadowColor = "rgba(0,0,0,0.7)"; cx.shadowBlur = size * 0.2; cx.shadowOffsetY = size * 0.05;
+      cx.strokeText(txt, W / 2, y, W - 56);
+      cx.shadowColor = "transparent"; cx.fillStyle = fill; cx.fillText(txt, W / 2, y, W - 56);
+      cx.restore();
+    };
+    big("DEFENDER", 440, 230, "#ffffff");
+    cx.fillStyle = "#ffd500"; cx.fillRect(W / 2 - 300, 478, 600, 12);
+    big("HOLD THE LINE", 590, 96, "#ffd500");
+  }
+
+  // wide site banner (drawn in 1900x400 units on a 2x canvas)
+  function bannerTitle(cx, W, H) {
+    cx.save();
+    cx.scale(W / 1900, H / 400);
+    const gr = cx.createLinearGradient(0, 0, 1250, 0);
+    gr.addColorStop(0, "rgba(4,8,16,0.94)"); gr.addColorStop(0.6, "rgba(4,8,16,0.7)"); gr.addColorStop(1, "rgba(4,8,16,0)");
+    cx.fillStyle = gr; cx.fillRect(0, 0, 1900, 400);
+    const gr2 = cx.createLinearGradient(1500, 0, 1900, 0);
+    gr2.addColorStop(0, "rgba(4,8,16,0)"); gr2.addColorStop(1, "rgba(4,8,16,0.45)");
+    cx.fillStyle = gr2; cx.fillRect(1500, 0, 400, 400);
+    if (icon.complete) cx.drawImage(icon, 46, 50, 300, 300);
+    const txt = (t, x, y, size, fill, align = "left", stroke = true) => {
+      cx.save();
+      cx.font = `bold ${size}px ${FONT}`; cx.textAlign = align;
+      if (stroke) {
+        cx.lineJoin = "round"; cx.lineWidth = size * 0.09; cx.strokeStyle = "rgba(0,0,0,0.9)";
+        cx.shadowColor = "rgba(0,0,0,0.7)"; cx.shadowBlur = size * 0.2; cx.shadowOffsetY = size * 0.04;
+        cx.strokeText(t, x, y); cx.shadowColor = "transparent";
+      }
+      cx.fillStyle = fill; cx.fillText(t, x, y);
+      cx.restore();
+      cx.font = `bold ${size}px ${FONT}`;
+      return cx.measureText(t).width;
+    };
+    // "latest game" ribbon
+    cx.font = `bold 40px ${FONT}`;
+    const rib = "★  OUR LATEST GAME", rw = cx.measureText(rib).width + 44;
+    cx.fillStyle = "#e0302a"; cx.fillRect(382, 50, rw, 60);
+    txt(rib, 404, 94, 40, "#ffffff", "left", false);
+    txt("DEFENDER", 376, 262, 170, "#ffffff");
+    cx.fillStyle = "#ffd500"; cx.fillRect(384, 286, 560, 9);
+    txt("HOLD THE LINE", 380, 360, 64, "#ffd500");
+    // play button, bottom right over the scene
+    cx.font = `bold 46px ${FONT}`;
+    const pb = "PLAY FREE NOW  ▶", pw = cx.measureText(pb).width + 64;
+    cx.fillStyle = "#ffd500"; cx.fillRect(900, 306, pw, 66);
+    txt(pb, 900 + pw / 2, 355, 46, "#0b1a33", "center", false);
+    cx.restore();
+  }
+
   // frames: how many candidates; each is 0.25 s of game time apart, after the strike drones are launched
   async function shoot(fmt, opts = {}) {
-    const L = fmt === "landscape", W = L ? 1920 : 1080, H = L ? 1080 : 1920;
+    const L = fmt === "landscape", SQ = fmt === "square", BN = fmt === "banner";
+    const W = BN ? 3800 : SQ ? 1000 : L ? 1920 : 1080, H = BN ? 800 : SQ ? 1000 : L ? 1080 : 1920; // banner at 2x, scaled down after
     const out = document.createElement("canvas"); out.width = W; out.height = H;
     const cx = out.getContext("2d");
     await new Promise((r) => (icon.complete ? r() : (icon.onload = r)));
@@ -110,7 +174,9 @@
         const c = window.THUMB_CAM || {};
         const d = c.d || (L ? 13 : 12), side = c.side !== undefined ? c.side : (L ? 5 : 2.5);
         const px = b.x + side, pz = b.z + d, py = Math.max(g.terrainY(px, pz), by) + (c.h || 0.9);
-        if (L) lookCam(cam, px, py, pz, b.x - (c.lead || 5.5), by + 3.2, b.z, c.fov || 40);
+        if (BN) lookCam(cam, px, py, pz, b.x - (c.lead || 12), by + (c.up || 3.4), b.z, c.fov || 26);
+        else if (SQ) lookCam(cam, px, py, pz, b.x - (c.lead || 0), by + (c.up || 5.2), b.z, c.fov || 50);
+        else if (L) lookCam(cam, px, py, pz, b.x - (c.lead || 5.5), by + 3.2, b.z, c.fov || 40);
         else lookCam(cam, px, py, pz, b.x, by + 3.6, b.z, c.fov || 52);
       };
       const filt = g.renderFrame(1 / 30, camHook);
@@ -132,7 +198,7 @@
         sky.addColorStop(0, "rgba(10,16,30,0.55)"); sky.addColorStop(1, "rgba(10,16,30,0)");
         cx.fillStyle = sky; cx.fillRect(0, 0, W, H * 0.5);
       }
-      title(cx, W, H, L);
+      if (BN) bannerTitle(cx, W, H); else if (SQ) squareTitle(cx, W, H); else title(cx, W, H, L);
       const blob = await new Promise((r) => out.toBlob(r, "image/jpeg", 0.93));
       const name = `${opts.tag || fmt}_${String(k).padStart(2, "0")}.jpg`;
       await post(`/snap?name=${name}`, blob);
