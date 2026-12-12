@@ -113,9 +113,11 @@
   const CRATES = [{ x: -7, z: 22 }, { x: 7, z: 22 }];
   const WEAPONS = {
     rifle: { zoom: 3.4, name: "ASSAULT RIFLE", mag: 30, resMax: 150, dmg: 34, rate: 0.1, spread: [0.007, 0.0025], reload: 1.7, kick: 0.006, vol: 0.3 },
-    pistol: { zoom: 1.5, name: "PISTOL", mag: 12, resMax: 48, dmg: 50, rate: 0.24, spread: [0.004, 0.0015], reload: 1.2, kick: 0.012, vol: 0.22 }
+    pistol: { zoom: 1.5, name: "PISTOL", mag: 12, resMax: 48, dmg: 50, rate: 0.24, spread: [0.004, 0.0015], reload: 1.2, kick: 0.012, vol: 0.22 },
+    // top-attack missile: aim (RMB) to laser-mark a target, hold until locked, fire. One round; refill at a crate.
+    javelin: { zoom: 4, name: "JAVELIN", mag: 1, resMax: 0, missile: true, dmg: 0, rate: 1, spread: [0, 0], reload: 0, kick: 0, vol: 0.5 }
   };
-  const WEAPON_ORDER = ["rifle", "pistol", "shovel"];
+  const WEAPON_ORDER = ["rifle", "pistol", "shovel", "javelin"];
   const kit = { gren: 4, grenMax: 4, mines: 4, minesMax: 4 };
 
   const ORDERS = {
@@ -1193,7 +1195,7 @@
     const armR = mkArm(0.33, 1.3, -0.1), armL = mkArm(-0.33, 1.15, 0.5);
 
     let muzzle = new THREE.Object3D();
-    let rifleG = null, pistolG = null, shovelG = null;
+    let rifleG = null, pistolG = null, shovelG = null, javG = null;
     if (o.rifle !== false) {
       rifleG = new THREE.Group();
       body.add(rifleG);
@@ -1213,6 +1215,20 @@
         shovelG.add(mesh(box(0.2, 0.03, 0.26), mat(0x9aa0a4, { tex: "metal", metalness: 0.4 }), 0, 0, -0.82));
         shovelG.visible = false;
         body.add(shovelG);
+        javG = new THREE.Group();
+        javG.position.set(0.24, 1.66, -0.05);
+        const tube = new THREE.Group();
+        const tubeM = mat(0x56603f, { tex: "metal" });
+        const t1 = mesh(new THREE.CylinderGeometry(0.075, 0.075, 1.2, 10), tubeM, 0, 0, -0.1);
+        t1.rotation.x = Math.PI / 2;
+        tube.add(t1);
+        for (const zz of [-0.66, 0.46]) { const cap = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 10), mat(0x3b4030), 0, 0, zz); cap.rotation.x = Math.PI / 2; tube.add(cap); }
+        javG.add(tube);
+        javG.add(mesh(box(0.2, 0.17, 0.26), mat(0x3a3f33, { tex: "metal" }), -0.17, 0.02, -0.28)); // CLU sight
+        javG.add(mesh(box(0.08, 0.08, 0.06), mat(0x111111), -0.17, 0.02, -0.43));
+        javG.userData.tube = tube;
+        javG.visible = false;
+        body.add(javG);
       }
     } else {
       body.add(mesh(box(0.04, 0.04, 0.3), mat(0xcccccc), 0.1, 1.28, -0.5)); // knife
@@ -1230,7 +1246,7 @@
       marker.position.set(0, 2.35, 0);
       root.add(marker);
     }
-    return { root, body, legL, legR, armL, armR, muzzle, marker, rifle: rifleG, pistol: pistolG, shovel: shovelG };
+    return { root, body, legL, legR, armL, armR, muzzle, marker, rifle: rifleG, pistol: pistolG, shovel: shovelG, javelin: javG };
   }
 
   const FRIEND_LOOK = { uniform: 0x4d6b3a, pants: 0x46603a, helmet: 0x3a4d2a, vest: 0x2e3f22, band: 0x2f7be0, marker: 0x4aa8ff, nvg: true, pixel: true };
@@ -3020,7 +3036,8 @@
   }
 
   function resetLoadout() {
-    player.wp = { rifle: { ammo: WEAPONS.rifle.mag, res: WEAPONS.rifle.resMax }, pistol: { ammo: WEAPONS.pistol.mag, res: WEAPONS.pistol.resMax } };
+    player.wp = { rifle: { ammo: WEAPONS.rifle.mag, res: WEAPONS.rifle.resMax }, pistol: { ammo: WEAPONS.pistol.mag, res: WEAPONS.pistol.resMax }, javelin: { ammo: 1, res: 0 } };
+    clearJavelin();
     player.weapon = "rifle";
     player.reloadT = player.swapT = player.meleeT = player.meleeCd = player.grenCd = 0;
     kit.gren = kit.grenMax;
@@ -3045,6 +3062,7 @@
   function startReload() {
     const w = WEAPONS[player.weapon];
     if (!w || player.reloadT > 0 || G.inVeh || G.piloting) return;
+    if (w.missile) return player.wp.javelin.ammo ? undefined : msg("NO MISSILE — RESUPPLY AT A CRATE", 1.4);
     const st = player.wp[player.weapon];
     if (st.ammo >= w.mag) return;
     if (st.res <= 0) return msg("NO AMMO — RESUPPLY AT A CRATE", 1.4);
@@ -3206,8 +3224,9 @@
     player.wp.pistol.res = WEAPONS.pistol.resMax;
     kit.gren = kit.grenMax;
     kit.mines = kit.minesMax;
+    player.wp.javelin.ammo = 1;
     play("ammo", 0.7, 0.2);
-    msg("RESUPPLIED — ammo · grenades · mines", 1.6);
+    msg("RESUPPLIED — ammo · grenades · mines · javelin", 1.6);
   }
   function interact() {
     if (G.piloting || G.mode !== "playing") return;
@@ -3219,6 +3238,240 @@
   }
   function skipPrep() {
     if (G.mode === "playing" && G.waveState === "intermission" && G.timer > 1) G.timer = 0.01;
+  }
+
+  // ---- Javelin: laser-mark a target through the sight, hold it until the seeker locks, fire.
+  // Soft launch, motor lights, climbs, then dives onto the target's roof. The Terminator jams the seeker.
+  const JAV = { lockTime: 1.5, range: 450, speed: 52, lostGrace: 0.35 };
+  const jav = { target: null, lockT: 0, lostT: 0, locked: false, noLock: false, prevFire: false, aimPt: new THREE.Vector3() };
+  const missiles = [];
+  const laserGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, -1], 3));
+  const laser = new THREE.Line(laserGeo, new THREE.LineBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.55, fog: false }));
+  laser.frustumCulled = false;
+  laser.visible = false;
+  scene.add(laser);
+  const laserDot = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: 0xff2a2a, fog: false }));
+  laserDot.visible = false;
+  scene.add(laserDot);
+  const _jv = new THREE.Vector3();
+
+  // seeker growl (WebAudio square wave): slow pulse while tracking, steady high tone once locked
+  let actx = null, toneOsc = null, toneGain = null, toneKey = "";
+  function seekerTone(freq, gain) {
+    const key = freq + ":" + gain;
+    if (key === toneKey) return;
+    toneKey = key;
+    try {
+      if (!actx) {
+        if (!gain) return;
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        toneOsc = actx.createOscillator();
+        toneGain = actx.createGain();
+        toneOsc.type = "square";
+        toneGain.gain.value = 0;
+        toneOsc.connect(toneGain).connect(actx.destination);
+        toneOsc.start();
+      }
+      const now = actx.currentTime;
+      if (freq) toneOsc.frequency.setValueAtTime(freq, now);
+      toneGain.gain.setTargetAtTime(gain, now, 0.015);
+    } catch (e) {}
+  }
+
+  function clearJavelin() {
+    for (const M of missiles) scene.remove(M.mesh);
+    missiles.length = 0;
+    jav.target = null;
+    jav.lockT = jav.lostT = 0;
+    jav.locked = jav.noLock = false;
+    laser.visible = laserDot.visible = false;
+    seekerTone(0, 0);
+  }
+
+  const canLock = (u) => u && u.alive && u.team === "enemy" && u.type !== "overlord";
+  const aimPointOf = (u, out) => out.set(u.x, (u.gy === undefined ? terrainY(u.x, u.z) : u.gy) + u.h * 0.7, u.z);
+
+  function updateJavelin(dt) {
+    updateMissiles(dt);
+    const press = mouse.fire && !jav.prevFire;
+    jav.prevFire = mouse.fire;
+    const holding = player.alive && player.weapon === "javelin" && !G.inVeh && !G.piloting;
+    const aiming = holding && isScoped() && player.swapT <= 0;
+    if (!aiming) {
+      if (jav.target || jav.lockT) { jav.target = null; jav.lockT = 0; }
+      jav.locked = jav.noLock = false;
+      laser.visible = laserDot.visible = false;
+      seekerTone(0, 0);
+      if (press && holding) msg(player.wp.javelin.ammo ? "AIM (RIGHT-CLICK) TO LASER-MARK A TARGET" : "NO MISSILE — RESUPPLY AT A CRATE", 1.4);
+      return;
+    }
+    const o = camRayOrigin();
+    const cp = Math.cos(player.pitch);
+    const dx = -Math.sin(player.yaw) * cp, dy = Math.sin(player.pitch), dz = -Math.cos(player.yaw) * cp;
+    const hit = castRay(o.x, o.y, o.z, dx, dy, dz, JAV.range, G.enemies);
+    const end = jav.aimPt.set(o.x + dx * hit.t, o.y + dy * hit.t, o.z + dz * hit.t);
+    // laser beam from the launcher to the marked spot, dot on whatever it touches
+    const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+    const pa = laserGeo.attributes.position.array;
+    pa[0] = o.x + rx * 0.22 + dx * 0.6; pa[1] = o.y - 0.12; pa[2] = o.z + rz * 0.22 + dz * 0.6;
+    pa[3] = end.x; pa[4] = end.y; pa[5] = end.z;
+    laserGeo.attributes.position.needsUpdate = true;
+    laser.visible = hit.kind !== "none";
+    laserDot.visible = hit.kind !== "none";
+    laserDot.position.set(end.x - dx * 0.15, end.y - dy * 0.15, end.z - dz * 0.15);
+    laserDot.scale.setScalar(0.06 + hit.t * 0.0035);
+
+    const u = hit.kind === "unit" ? hit.unit : null;
+    jav.noLock = !!(u && u.alive && u.type === "overlord");
+    if (canLock(u) && player.wp.javelin.ammo > 0) {
+      if (u !== jav.target) { jav.target = u; jav.lockT = 0; }
+      jav.lostT = 0;
+      jav.lockT = Math.min(JAV.lockTime, jav.lockT + dt);
+    } else if (jav.target) { // brief slips off the target keep the track
+      jav.lostT += dt;
+      if (jav.lostT > JAV.lostGrace || !jav.target.alive) { jav.target = null; jav.lockT = 0; }
+    }
+    if (jav.target && !jav.target.alive) { jav.target = null; jav.lockT = 0; }
+    const was = jav.locked;
+    jav.locked = !!(jav.target && jav.lockT >= JAV.lockTime);
+    if (jav.locked && !was) rumble(0.2, 0.2, 60);
+    if (jav.locked) seekerTone(1180, 0.03);
+    else if (jav.target) seekerTone(560, (G.time * 5) % 1 < 0.45 ? 0.03 : 0);
+    else seekerTone(0, 0);
+
+    if (press) {
+      if (player.wp.javelin.ammo <= 0) msg("NO MISSILE — RESUPPLY AT A CRATE", 1.4);
+      else if (jav.locked) fireJavelin(jav.target);
+      else if (jav.noLock) msg("SEEKER JAMMED — CAN'T LOCK THE TERMINATOR", 1.4);
+      else msg("NO LOCK — HOLD THE LASER ON A TARGET", 1.2);
+    }
+  }
+
+  function buildMissile() {
+    const g = new THREE.Group();
+    const bodyM = mat(0x5b6148, { tex: "metal" });
+    const b = mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.0, 8), bodyM, 0, 0, 0);
+    b.rotation.x = Math.PI / 2;
+    g.add(b);
+    const nose = mesh(new THREE.ConeGeometry(0.065, 0.22, 8), mat(0x2f3328), 0, 0, 0.61);
+    nose.rotation.x = Math.PI / 2;
+    g.add(nose);
+    for (let i = 0; i < 4; i++) {
+      const f = mesh(box(0.012, 0.22, 0.16), bodyM, 0, 0, -0.38);
+      f.rotation.z = (i * Math.PI) / 2 + Math.PI / 4;
+      f.geometry = f.geometry.clone().translate(0, 0.13, 0);
+      g.add(f);
+    }
+    const plume = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: hc(0xffb347), fog: false }));
+    plume.scale.set(0.09, 0.09, 0.32);
+    plume.position.z = -0.75;
+    plume.visible = false;
+    g.add(plume);
+    g.userData.plume = plume;
+    return g;
+  }
+
+  function fireJavelin(t) {
+    player.wp.javelin.ammo = 0;
+    STATS.shots++;
+    const o = camRayOrigin();
+    const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+    const [fx_, fz_] = forwardVec(player.yaw);
+    const x = o.x + rx * 0.25 + fx_ * 0.9, y = o.y - 0.05, z = o.z + rz * 0.25 + fz_ * 0.9;
+    aimPointOf(t, _jv);
+    const d = Math.hypot(_jv.x - x, _jv.z - z);
+    const m = buildMissile();
+    m.position.set(x, y, z);
+    scene.add(m);
+    const cp = Math.cos(player.pitch);
+    missiles.push({
+      x, y, z, vx: fx_ * 13 * cp, vy: 3 + Math.sin(player.pitch) * 13, vz: fz_ * 13 * cp,
+      t, tx: _jv.x, ty: _jv.y, tz: _jv.z, peak: Math.max(y, _jv.y) + clamp(d * 0.35, 14, 60),
+      dive: false, age: 0, smokeT: 0, mesh: m
+    });
+    jav.target = null;
+    jav.lockT = 0;
+    jav.locked = false;
+    seekerTone(0, 0);
+    puff(x, y, z, 0xdddddd, 0.6, 5);
+    play("fire", 0.55, 0, 0.5);
+    shake = Math.min(1, shake + 0.12);
+    rumble(0.6, 0.4, 160);
+    msg("MISSILE AWAY", 1.0);
+  }
+
+  function updateMissiles(dt) {
+    for (let i = missiles.length - 1; i >= 0; i--) {
+      const M = missiles[i];
+      M.age += dt;
+      if (M.t && M.t.alive) aimPointOf(M.t, _jv), (M.tx = _jv.x), (M.ty = _jv.y), (M.tz = _jv.z);
+      else M.t = null;
+      const lit = M.age > 0.32; // soft launch: ejected and coasting before the flight motor lights
+      if (!lit) M.vy -= 9 * dt;
+      else {
+        const hx = M.tx - M.x, hz = M.tz - M.z, hd = Math.hypot(hx, hz) || 1e-3;
+        if (!M.dive && (M.y >= M.peak || hd < (M.y - M.ty) * 0.85)) M.dive = true; // top out, then dive
+        let ax, ay, az;
+        if (!M.dive) { ax = hx / hd; az = hz / hd; ay = 1.15; }
+        else { ax = hx; ay = M.ty - M.y; az = hz; }
+        const al = Math.hypot(ax, ay, az) || 1;
+        ax /= al; ay /= al; az /= al;
+        const v = Math.hypot(M.vx, M.vy, M.vz) || 1;
+        const k = 1 - Math.exp(-(M.dive ? 7 : 3.2) * dt);
+        let nx = M.vx / v + (ax - M.vx / v) * k, ny = M.vy / v + (ay - M.vy / v) * k, nz = M.vz / v + (az - M.vz / v) * k;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        const sp = Math.min(JAV.speed, 14 + (M.age - 0.32) * 75);
+        M.vx = (nx / nl) * sp; M.vy = (ny / nl) * sp; M.vz = (nz / nl) * sp;
+        M.smokeT -= dt;
+        if (M.smokeT <= 0) { M.smokeT = 0.03; puff(M.x, M.y, M.z, 0xc4c4c4, 0.3, 1); }
+      }
+      M.x += M.vx * dt; M.y += M.vy * dt; M.z += M.vz * dt;
+      M.mesh.position.set(M.x, M.y, M.z);
+      _jv.set(M.x + M.vx, M.y + M.vy, M.z + M.vz);
+      M.mesh.lookAt(_jv);
+      const pl = M.mesh.userData.plume;
+      pl.visible = lit;
+      if (lit) pl.scale.z = 0.25 + Math.random() * 0.2;
+      const gy = terrainY(M.x, M.z);
+      let boom = M.y <= gy + 0.1 || M.age > 14 || Math.hypot(M.tx - M.x, M.ty - M.y, M.tz - M.z) < 1.6;
+      if (!boom && M.age > 0.25) for (const c of covers) if (M.y < c.h && M.y > (c.y0 || 0) && M.x > c.minx && M.x < c.maxx && M.z > c.minz && M.z < c.maxz) { boom = true; break; }
+      if (boom) {
+        detonateMissile(M, gy);
+        scene.remove(M.mesh);
+        missiles.splice(i, 1);
+      }
+    }
+  }
+
+  function detonateMissile(M, gy) {
+    const t = M.t;
+    if (t && t.alive && Math.hypot(t.x - M.x, t.z - M.z) < t.r + 2.5) {
+      // tandem warhead through the thin roof armour: a tank dies in one or two hits, boss tanks take more
+      damageUnit(t, rnd(580, 820) * (t.def.boss ? 0.5 : 1), false, true, "javelin");
+      STATS.hits++;
+      hitMarker(false);
+    }
+    explode(M.x, Math.max(M.y, gy + 0.4), M.z, 6, 200, "javelin");
+    spawnFx(M.x, Math.max(M.y, gy + 0.4), M.z, 0xff8a1f, 16, 10, 0.25, 0.8);
+  }
+
+  function updateCluHud() {
+    const box_ = $("jvGate"), txt = $("jvTxt");
+    if (!box_) return;
+    let gx = 0, gyv = 0, sc = 2.4;
+    const t = jav.target;
+    if (t && t.alive) {
+      aimPointOf(t, _jv).project(camera);
+      const W = window.innerWidth, H = window.innerHeight, k = Math.max(W / 320, H / 200);
+      gx = clamp(((_jv.x * 0.5) * W) / k, -110, 110);
+      gyv = clamp(((-_jv.y * 0.5) * H) / k, -62, 62);
+      sc = 1 + 1.6 * (1 - jav.lockT / JAV.lockTime);
+    }
+    box_.setAttribute("transform", `translate(${gx.toFixed(1)} ${gyv.toFixed(1)}) scale(${sc.toFixed(2)})`);
+    box_.setAttribute("stroke", jav.locked ? "#ff3b30" : "#e8f0e0");
+    box_.setAttribute("stroke-dasharray", jav.locked || t ? "" : "3 3");
+    txt.textContent = player.wp.javelin.ammo <= 0 ? "NO MISSILE" : jav.locked ? "LOCK — FIRE" : t ? `TRACK ${Math.round((jav.lockT / JAV.lockTime) * 100)}%` : jav.noLock ? "NO LOCK — JAMMED" : "SEEK";
+    txt.setAttribute("fill", jav.locked ? "#ff3b30" : "#e8f0e0");
   }
 
   // ---- gamepad (Xbox / standard mapping)
@@ -3336,7 +3589,9 @@
     }
     if (keys.KeyR) startReload();
     const w = WEAPONS[player.weapon];
-    if (mouse.fire && player.reloadT <= 0 && player.fireCd <= 0 && player.swapT <= 0) {
+    if (w && w.missile) {
+      // handled in updateJavelin
+    } else if (mouse.fire && player.reloadT <= 0 && player.fireCd <= 0 && player.swapT <= 0) {
       const st = w && player.wp[player.weapon];
       if (!w) meleeSwing();
       else if (st.ammo <= 0) {
@@ -3352,6 +3607,10 @@
     const swing = player.meleeT > 0;
     if (m.rifle) m.rifle.visible = player.weapon === "rifle" && !swing;
     if (m.pistol) m.pistol.visible = player.weapon === "pistol" && !swing;
+    if (m.javelin) {
+      m.javelin.visible = player.weapon === "javelin" && !swing;
+      m.javelin.userData.tube.visible = player.wp.javelin.ammo > 0;
+    }
     if (m.shovel) {
       m.shovel.visible = player.weapon === "shovel" || swing;
       m.shovel.rotation.x = swing ? -1.0 + (1 - player.meleeT / 0.35) * 1.6 : -0.2;
@@ -3560,7 +3819,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       const c = nearCrate();
       const dv = apc && apc.alive ? Math.hypot(apc.x - player.x, apc.z - player.z) : 1e9;
       const K = pad.active ? "A" : "E";
-      if (c && Math.hypot(c.x - player.x, c.z - player.z) <= dv) pr.textContent = `${K} — resupply (ammo · grenades · mines)`;
+      if (c && Math.hypot(c.x - player.x, c.z - player.z) <= dv) pr.textContent = `${K} — resupply (ammo · grenades · mines · javelin)`;
       else if (dv < 5.5) pr.textContent = `${K} — enter ${apc.name}`;
       else pr.textContent = "";
     }
@@ -3576,6 +3835,8 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
           ? `${G.apcLock ? "OVERHEAT" : "GUN"}<small> ${Math.round(G.apcHeat * 100)}%</small>`
           : player.weapon === "shovel"
             ? `SHOVEL<small> melee</small>`
+            : player.weapon === "javelin"
+            ? `${player.wp.javelin.ammo ? "MISSILE" : "EMPTY"}<small> ${player.wp.javelin.ammo} / 1</small>`
             : `${player.wp[player.weapon].ammo}<small> / ${player.wp[player.weapon].res}</small>`;
     const wdef = WEAPONS[player.weapon];
     $("kit").textContent = G.inVeh || G.piloting ? "" : `${wdef ? wdef.name : "SHOVEL"}  ·  GRENADES ${kit.gren}  ·  MINES ${kit.mines}` + (LEVEL.night ? `  ·  VISION (${pad.active ? "D-pad →" : "B"}): ${VISION_NAMES[visionMode()]}` : "");
@@ -3588,6 +3849,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     $("crosshair").style.display = isScoped() || camMode ? "none" : "";
     updateCamHud(camMode);
     $("scope").className = isScoped() ? player.weapon : "hidden";
+    if (isScoped() && player.weapon === "javelin") updateCluHud();
     if (LEVEL.night && G.waveIdx >= LEVEL.waves.length) {
       const left = G.enemies.filter((e) => e.def.sniper).length + G.spawnQueue.length;
       $("boss").classList.remove("hidden");
@@ -3680,7 +3942,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     const sec = (title, rows) => `<div class="st-sec"><h3>${title}</h3>${rows.map(([k, v]) => `<div class="st-row"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
     const lv = LEVELS.map((L, i) => [`${L.short}${PROG.done.includes(i) ? " ✔" : ""}`, `best ${PROG.best[i] || 0} · total ${PROG.total[i] || 0}`]);
     return sec("Combat", [["Enemies killed (you)", S.kills], ["Soldiers killed", S.soldiers], ["Tanks destroyed", S.tanks], ["Bosses defeated", S.bosses], ["Enemy drones shot down", S.dronesDown], ["Headshots", S.headshots], ["Shots fired", S.shots], ["Hits", S.hits], ["Accuracy", acc]]) +
-      sec("Kills by weapon", [["Assault rifle", w("rifle")], ["Pistol", w("pistol")], ["Shovel", w("shovel")], ["Grenades", w("grenade")], ["Mines", w("mine")], ["APC 25mm", w("apc")], ["Tank cannon", w("cannon")], ["Tank MG", w("tankmg")], ["Run over", w("runover")], ["FPV drone", w("fpv")], ["Bomber drone", w("bomber")]]) +
+      sec("Kills by weapon", [["Assault rifle", w("rifle")], ["Pistol", w("pistol")], ["Shovel", w("shovel")], ["Javelin", w("javelin")], ["Grenades", w("grenade")], ["Mines", w("mine")], ["APC 25mm", w("apc")], ["Tank cannon", w("cannon")], ["Tank MG", w("tankmg")], ["Run over", w("runover")], ["FPV drone", w("fpv")], ["Bomber drone", w("bomber")]]) +
       sec("Campaign", [["Levels beaten", `${PROG.done.length} / ${LEVELS.length}`], ["Levels won (total)", S.levelsWon], ["Levels played", S.levelsPlayed], ["Waves cleared", S.wavesCleared], ["Enemies breached the line", S.breached], ["Deaths", S.deaths], ["Squad losses", S.squadLost], ["Kills by your squad", S.squadKills], ["Grenades thrown", S.grenades], ["Mines placed", S.minesPlaced], ["Time in combat", fmtTime(S.time)]]) +
       sec("Your kills per level", lv);
   }
@@ -3844,6 +4106,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       if (e.code === "Digit1") setWeapon("rifle");
       if (e.code === "Digit2") setWeapon("pistol");
       if (e.code === "Digit3") setWeapon("shovel");
+      if (e.code === "Digit4") setWeapon("javelin");
       if (e.code === "KeyZ") setOrder("advance");
       if (e.code === "KeyX") setOrder("hold");
       if (e.code === "KeyC") setOrder("fallback");
@@ -3899,6 +4162,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     if (statSaveT <= 0) { statSaveT = 15; saveStats(); }
     padLook(dt);
     updatePlayer(dt);
+    updateJavelin(dt);
     updateGrenades(dt);
     updateMines(dt);
     updateApcVisual(dt);
@@ -3958,6 +4222,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       drawMini();
     } else {
       updateFx(dt);
+      seekerTone(0, 0);
     }
     updateCamera(dt);
     updateRain(dt);
@@ -3992,5 +4257,5 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     begin(startIdx);
   }
 
-  window.__g = { surfaces, groundY, setVision, toggleNV, nv: () => visionMode(), eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
+  window.__g = { surfaces, mouse, jav, missiles, groundY, setVision, toggleNV, nv: () => visionMode(), eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
 })();
