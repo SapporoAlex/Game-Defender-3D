@@ -1964,7 +1964,7 @@
   // ------------------------------------------------------------------- audio
   const SND = {}; // SND.fire is set once the audio engine has started (needs a user gesture)
   function loadAudio() {
-    if (window.SFX) SFX.init();
+    if (window.SFX) Promise.resolve(SFX.init()).then(() => { if (G.mode !== "playing") menuMusic(true); }); // menu was already up
     SND.fire = true;
   }
   window.addEventListener("pointerdown", loadAudio, { once: true }); // browsers only allow audio after a gesture
@@ -4188,7 +4188,6 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     if (ctx === "menu") {
       if (G.mode !== "menu" || !worldBuilt) menuBackdrop();
       G.mode = "menu";
-      victoryTune(false);
       const i = (G.nextLevel = PROG.done.length >= LEVELS.length ? clamp(G.nextLevel || 0, 0, LEVELS.length - 1) : firstUnbeaten());
       const L = LEVELS[i];
       info = { head: "Main menu", kicker: PROG.done.length ? "Next mission" : "First mission", title: L.name, text: `${L.desc}\n\nYour kills here — best ${PROG.best[i] || 0} · total ${PROG.total[i] || 0}`, trident: PROG.done.includes(i) };
@@ -4207,6 +4206,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     $("overlay").classList.remove("hidden");
     $("hud").classList.add("hidden");
     showPane("brief");
+    menuMusic(true);
   }
   function quitToMenu() {
     clearJavelin();
@@ -4235,8 +4235,8 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     $("statsGrid").innerHTML = statsHtml();
   });
 
-  // victory music (only on the campaign victory screen)
-  function victoryTune(on) {
+  // background music: the anthem loops on the menu screens (main, pause, results), never during play
+  function menuMusic(on) {
     if (window.SFX) SFX.loop(on);
   }
 
@@ -4262,7 +4262,6 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
         cue("victory");
         setTimeout(() => {
           openMenu("won", { victory: true, head: "Campaign complete", kicker: "Every line held · Glory to the defenders", title: "Victory", trident: true, text: `${stats}\n\nAll ${LEVELS.length} missions beaten. Career: ${STATS.kills} kills · ${STATS.tanks} tanks · ${STATS.wavesCleared} waves cleared. Every mission now carries the trident.` });
-          victoryTune(true);
         }, 1800);
       } else {
         cue("levelClear");
@@ -4278,7 +4277,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   }
 
   function begin(idx = 0) {
-    victoryTune(false);
+    menuMusic(false);
     setVision(0);
     STATS.levelsPlayed++;
     G.levelIdx = idx;
@@ -4314,6 +4313,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     openMenu("paused", { head: "Paused", kicker: `Wave ${Math.max(1, G.waveIdx + 1)} · ${G.kills} kills`, title: LEVEL.name, text: LEVEL.desc });
   }
   function resume() {
+    menuMusic(false);
     G.mode = "playing";
     $("overlay").classList.add("hidden");
     $("hud").classList.remove("hidden");

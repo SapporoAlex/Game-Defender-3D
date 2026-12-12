@@ -519,19 +519,27 @@
     melody: [[[N.A4, 2], [N.G4, 1], [N.F4, 1]], [[N.F4, 2], [N.D4, 2]], [[N.C5, 2], [N.A4, 1], [N.F4, 1]], [[N.G4, 3], [N.E4, 1]]]
   };
   let loopTimer = null, loopBus = null, loopNext = 0, loopBarIdx = 0;
-  function scheduleBar(t, i) {
+  function scheduleBar(t, i, big) {
     const c = LOOP.chords[i % 4], beat = LOOP.bar / 4;
-    pad(t, c, LOOP.bar + 0.15, { peak: 0.035, a: 0.25, lp: 1500 });
+    pad(t, c, LOOP.bar + 0.15, { peak: big ? 0.045 : 0.035, a: 0.25, lp: big ? 1900 : 1500 });
+    if (big) { // trailer weight: sub bass, extra drums, a braam at each phrase, melody on every pass
+      tone(chain({ music: true, vol: 1, wet: 0.2 }), t, LOOP.bar, { f: c[0] / 2, peak: 0.16, a: 0.04 });
+      taiko(t + beat * 1.5, 0.35);
+      taiko(t + beat * 3, 0.4);
+      taiko(t + beat * 3.75, 0.35);
+      if (i % 4 === 0) braam(t, c[0] / 2, LOOP.bar * 1.4, 0.07);
+      if (i % 4 === 3) swell(t + beat * 2, beat * 2, 0.035);
+    }
     const arp = [c[0] * 2, c[2] * 2, c[3] * 2, c[2] * 2];
     for (let k = 0; k < 8; k++) pluck(t + k * beat * 0.5, arp[k % 4], 0.035);
     taiko(t, 0.6);
     taiko(t + beat * 2, 0.45);
     taiko(t + beat * 3.5, 0.3);
     for (let k = 0; k < 8; k++) hat(t + k * beat * 0.5, k % 2 ? 0.015 : 0.025);
-    if (Math.floor(i / 4) % 2 === 1) {
+    if (big ? i >= 2 : Math.floor(i / 4) % 2 === 1) {
       let at = t;
       for (const [f, b] of LOOP.melody[i % 4]) {
-        brass(at, f, b * beat * 0.95, 0.045);
+        brass(at, f, b * beat * 0.95, big ? 0.06 : 0.045);
         at += b * beat;
       }
     }
@@ -590,7 +598,7 @@
     CUES[name]((at !== undefined ? at : ctx.currentTime) + 0.03);
   }
   // offline: lay the victory anthem down as a music bed between t0 and t1 (seconds)
-  function scheduleLoop(t0, t1, gain = 1) {
+  function scheduleLoop(t0, t1, gain = 1, big = false) {
     const bus = ctx.createGain();
     bus.gain.setValueAtTime(gain, t0);
     bus.gain.setValueAtTime(gain, Math.max(t0, t1 - 1.5));
@@ -598,7 +606,7 @@
     bus.connect(musicBus);
     const saved = musicBus;
     musicBus = bus;
-    for (let t = t0, i = 0; t < t1; t += LOOP.bar, i++) scheduleBar(t, i);
+    for (let t = t0, i = 0; t < t1; t += LOOP.bar, i++) scheduleBar(t, i, big);
     musicBus = saved;
   }
 

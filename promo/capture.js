@@ -49,7 +49,9 @@
     cx.textAlign = "center";
     const y = L ? H - 168 : 360;
     cx.font = `bold ${L ? 84 : 96}px ${FONT}`;
-    const w = Math.min(W - 80, cx.measureText(text).width + 90);
+    let tw = cx.measureText(text).width;
+    if (sub) { cx.font = `600 ${L ? 40 : 44}px ${FONT}`; tw = Math.max(tw, cx.measureText(sub).width); cx.font = `bold ${L ? 84 : 96}px ${FONT}`; }
+    const w = Math.min(W - 60, tw + 90);
     cx.fillStyle = "rgba(5,8,12,0.72)";
     cx.fillRect((W - w) / 2 - slide, y - 92, w, sub ? 190 : 128);
     cx.fillStyle = "#c9a227";
@@ -59,7 +61,7 @@
     if (sub) {
       cx.font = `600 ${L ? 40 : 44}px ${FONT}`;
       cx.fillStyle = "#ffd75e";
-      cx.fillText(sub, W / 2 - slide, y + 72, W - 160);
+      cx.fillText(sub, W / 2 - slide, y + 72, W - 120);
     }
     cx.restore();
   }
@@ -194,6 +196,58 @@
 
   // ---------------------------------------------------------------- the shots
   const S = {};
+    // ---- montage: every enemy and boss in rapid succession (one caption across all of it)
+  const MONTAGE = [{"type": "rifle", "lvl": 0, "label": "RIFLEMEN", "dur": 0.9, "dist": 10, "side": 2.5, "h": 1.5, "fov": 38, "n": 6}, {"type": "runner", "lvl": 0, "label": "KNIFE RUNNERS", "dur": 0.8, "dist": 9, "side": -2.5, "h": 1.3, "fov": 38, "n": 6}, {"type": "heavy", "lvl": 0, "label": "HEAVY GUNNERS", "dur": 0.8, "dist": 10, "side": 2.5, "h": 1.7, "fov": 38, "n": 3}, {"type": "rpg", "lvl": 1, "label": "RPG TEAMS", "dur": 0.8, "dist": 10, "side": -2.5, "h": 1.5, "fov": 38, "n": 4}, {"type": "sniper", "lvl": 2, "label": "SNIPERS", "dur": 0.9, "dist": 10, "side": 2.5, "h": 1.4, "fov": 38, "n": 3, "thermal": true}, {"type": "tankE", "lvl": 3, "label": "TANKS", "dur": 0.9, "dist": 14, "side": 5, "h": 2.6, "fov": 40, "n": 2}, {"type": "commander", "lvl": 0, "label": "BOSS \u00b7 THE WASHING MACHINE TANK", "dur": 1.0, "dist": 16, "side": 6, "h": 3.0, "fov": 42, "n": 1, "boss": true}, {"type": "warlord", "lvl": 1, "label": "BOSS \u00b7 THE WARLORD", "dur": 1.0, "dist": 16, "side": -6, "h": 3.2, "fov": 42, "n": 1, "boss": true}, {"type": "overlord", "lvl": 3, "label": "BOSS \u00b7 THE TERMINATOR", "dur": 2.1, "dist": 17, "side": 6, "h": 3.0, "fov": 44, "n": 1, "boss": true, "kill": true}];
+  const MONT_CAP = ["HOLD THE LINE", "against everything the enemy throws at you"];
+  function tag(text, t, boss) { // enemy name plate for the montage
+    const a = Math.min(1, t / 0.12);
+    cx.save(); cx.globalAlpha = a; cx.textAlign = "center";
+    cx.font = `bold ${L ? 72 : 80}px ${FONT}`;
+    const y = L ? 200 : 1400, w = Math.min(W - 40, cx.measureText(text).width + 80), slide = (1 - a) * 40;
+    cx.fillStyle = "rgba(5,8,12,0.75)"; cx.fillRect((W - w) / 2 + slide, y - 76, w, 106);
+    cx.fillStyle = boss ? "#ff3b2f" : "#c9a227"; cx.fillRect((W - w) / 2 + slide, y + 24, w, 7);
+    cx.fillStyle = "#fff"; cx.fillText(text, W / 2 + slide, y, W - 80);
+    cx.restore();
+  }
+  function montageShot(m, k) {
+    const off = MONTAGE.slice(0, k).reduce((a, x) => a + x.dur, 0), total = MONTAGE.reduce((a, x) => a + x.dur, 0);
+    return {
+      dur: m.dur, sub: k > 0, boss: m.boss, capGroup: { cap: MONT_CAP, off, total },
+      setup() {
+        if (G.piloting) g.togglePilot();
+        if (G.inVeh) g.toggleVehicle();
+        g.setVision(0);
+        level(m.lvl);
+        g.setWeapon("rifle");
+        player.x = 0; player.z = 8; player.yaw = 0;
+        S.struck = false; S.camAt = null;
+        S.hero = g.spawnEnemy(m.type, 3, m.boss ? -40 : -24);
+        for (let n = 1; n < m.n; n++) g.spawnEnemy(m.type, 3 + (Math.random() - 0.5) * 18, (m.boss ? -40 : -24) - 2 - Math.random() * 12);
+        if (m.type === "tankE") troops({ rifle: 4 }, -30, -18, 20, 3);
+        warm(m.boss ? 1.2 : 0.8);
+        if (m.thermal) { g.setVision(2); warm(0.2); }
+      },
+      tick(t) {
+        godMode();
+        const e = S.hero && S.hero.alive ? S.hero : nearest();
+        aimAt(e, 0.4, m.boss ? 2 : 1.1);
+        mouse.fire = (t % 0.5) < 0.35;
+        if (player.ammo < 3) player.ammo = 30;
+        if (m.kill && S.hero.alive) S.hero.hp = t < 1.2 ? Math.max(S.hero.hp, S.hero.maxHp * 0.5) : 1;
+        if (m.kill && t > 0.3 && !S.struck) { G.droneCharges = 3; g.launchStrike(); S.struck = true; }
+      },
+      cam(cam, t) {
+        const e = S.hero;
+        if (!e) return;
+        if (!S.camAt || S.camFor !== e) { S.camFor = e; S.camAt = { x: e.x, z: e.z }; } // keep aiming at the wreck once it dies
+        if (e.alive) S.camAt = { x: e.x, z: e.z };
+        const c = S.camAt, d = m.dist - t * 1.2, px = c.x + m.side, pz = c.z + d;
+        const gy = Math.max(g.terrainY(px, pz), g.terrainY(c.x, c.z));
+        lookCam(cam, px, gy + m.h, pz, c.x, g.terrainY(c.x, c.z) + (e.h || 1.8) * 0.55, c.z, m.fov);
+      },
+      over(t) { tag(m.label, t, m.boss); }
+    };
+  }
   const shots = [
     { // title: high orbit over the field as the first wave advances
       dur: 3.5,
@@ -215,7 +269,7 @@
       }
     },
     { // squad firefight, over the shoulder
-      dur: 7, cap: ["LEAD YOUR SQUAD", "Hold the line against every wave"],
+      dur: 7, cap: ["LEAD YOUR SQUAD", "Fight alongside your squadmates"],
       setup() { g.killAll(); g.setWeapon("rifle"); player.x = -4; player.z = 4; player.yaw = 0; troops({ rifle: 10, runner: 3 }, -60, -32, 36); warm(1.5); },
       tick(t) {
         godMode();
@@ -252,7 +306,10 @@
         godMode();
         if (!S.fired) {
           aimAt(S.tank, 0.5, 1.2);
-          if (g.jav.locked && t > 2.2) { mouse.fire = true; S.fired = true; S.fireT = t; }
+          if (g.jav.locked && t > 2.2) {
+            mouse.fire = true; S.fired = true; S.fireT = t;
+            S.tank.hp = Math.min(S.tank.hp, 350); // in the game a tank takes one or two hits; make sure this one is the kill
+          }
         } else {
           mouse.fire = false;
           if (g.missiles.length) S.m = g.missiles[0];
@@ -334,7 +391,7 @@
       }
     },
     { // main battle tank in the snow
-      dur: 6, cap: ["MAIN BATTLE TANK", "One shot. One kill."],
+      dur: 6, cap: ["MAIN BATTLE TANK", "Armed with main cannon & machine gun"],
       setup() {
         level(3);
         player.x = g.apc.x; player.z = g.apc.z - 1; g.toggleVehicle();
@@ -348,37 +405,15 @@
         const u = S.col.find((e) => e.alive) || nearest();
         S.aim = u;
         aimAt(u, 0.16, 1.3);
-        mouse.fire = t > 1.0 && (t % 1.6) < 0.1;
+        mouse.fire = t > 1.0 && (t % 1.6) < 0.1;    // main cannon
+        mouse.ads = t > 0.9 && (t % 1.6) > 0.35;     // coax machine gun (right-click in the tank)
       },
       cam(cam, t) { if (t > 0.8) overShoulder(cam, g.apc, S.aim, 30, 3); }
     },
-    { // the boss
-      dur: 9, cap: ["EPIC BOSS FIGHTS", "Meet the Terminator"],
-      setup() {
-        clearInput(); if (G.inVeh) g.toggleVehicle();
-        g.killAll();
-        player.x = 2; player.z = 12;
-        g.startWave(g.LEVELS[3].waves.length);
-        warm(1.5);
-        S.boss = G.boss; S.boss.x = 4; S.boss.z = -46; S.launched = 0;
-        warm(0.5);
-      },
-      tick(t) {
-        godMode();
-        if (S.boss.alive) S.boss.hp = t < 7.3 ? Math.max(S.boss.hp, S.boss.maxHp * 0.35) : Math.min(S.boss.hp, 30);
-        if (t > 2.6 + S.launched * 0.7 && S.launched < 3) { G.droneCharges = 3; g.launchStrike(); S.launched++; }
-        aimAt(S.boss, 0.3, 2);
-        mouse.fire = (t < 2.4 || t > 7.1) && (t % 0.8) < 0.5;
-      },
-      cam(cam, t) {
-        const b = S.boss, k = t / 9;
-        if (t < 2.4) lookCam(cam, b.x + 11 - k * 6, g.terrainY(b.x, b.z) + 2.4, b.z + 15, b.x, g.terrainY(b.x, b.z) + 3.2, b.z, 50);
-        else lookCam(cam, b.x + 19 - k * 5, g.terrainY(b.x, b.z) + 8, b.z + 22, b.x, g.terrainY(b.x, b.z) + 2.2, b.z, 44);
-      }
-    },
+    ...MONTAGE.map((m, k) => montageShot(m, k)),
     { // end card
-      dur: 7.5,
-      setup() { g.killAll(); clearInput(); g.startWave(1); warm(12); },
+      dur: 7.3,
+      setup() { g.setVision(0); g.killAll(); clearInput(); g.startWave(1); warm(12); },
       tick() { godMode(); },
       cam(cam, t) {
         const a = 2.2 + t * 0.06, r = 95;
@@ -416,6 +451,7 @@
     vignette(0.45);
     if (shot.over) shot.over(t, shot.dur);
     if (shot.cap) { caption(shot.cap[0], shot.cap[1], t, shot.dur); watermark(); }
+    else if (shot.capGroup) { const c = shot.capGroup; caption(c.cap[0], c.cap[1], t + c.off, c.total); watermark(); }
     if (flash > 0) { cx.fillStyle = `rgba(255,255,255,${flash})`; cx.fillRect(0, 0, W, H); }
     const blob = await new Promise((r) => out.toBlob(r, "image/jpeg", 0.92));
     return blob;
@@ -435,13 +471,14 @@
         shot.setup();
         if (only !== undefined && ![].concat(only).includes(i)) { continue; }
         status.cuts.push(VT);
+        (status.cutInfo = status.cutInfo || []).push({ t: VT, sub: !!shot.sub, boss: !!shot.boss, group: !!shot.capGroup });
         muted = false;
         const n = Math.round(shot.dur * FPS);
         for (let f = 0; f < n; f++) {
           const t = f / FPS;
           shot.tick(t);
           if (stills && !(opts.every ? f % opts.every === 0 : [0, Math.floor(n / 3), Math.floor((2 * n) / 3), n - 1].includes(f))) { g.renderFrame(DT, shot.cam ? (cam) => shot.cam(cam, t) : null); VT += DT; continue; }
-          const blob = await frameOut(shot, t, i > 0 && f < 3 ? 0.35 - f * 0.12 : 0);
+          const blob = await frameOut(shot, t, i > 0 && f < 3 ? (shot.sub ? 0.18 : 0.35) - f * (shot.sub ? 0.06 : 0.12) : 0);
           if (stills) await post(`/snap?name=s${i}_${f}.jpg`, blob);
           else await post("/frame", blob);
           VT += DT;
@@ -459,24 +496,41 @@
   }
 
   // ---------------------------------------------------------------- soundtrack (offline render of the logged events)
-  async function soundtrack() {
+  async function soundtrack(opts = {}) {
+    const MUSIC = opts.sfxOnly ? 0 : 1, SFXV = opts.musicOnly ? 0 : 0.3; // effects sit ~2 dB under the music
     const len = shots.reduce((s, x) => s + x.dur, 0);
     const oc = new OfflineAudioContext(2, Math.ceil(48000 * (len + 0.5)), 48000);
     await realSFX.init(oc);
-    realSFX.scheduleLoop(0, len, 0.55); // music bed: the victory anthem under the whole short
+    if (MUSIC) {
+      realSFX.scheduleLoop(0, len, 1.0, true); // music bed: the anthem in its bigger trailer arrangement
+      realSFX.music("waveStart", 0);
+      const ci = status.cutInfo, last = ci[ci.length - 1].t;
+      let firstBoss = true;
+      for (const c of ci.slice(1, -1)) {
+        if (c.boss && firstBoss) { realSFX.music("bossIntro", c.t); firstBoss = false; }
+        else if (!c.sub) realSFX.music("waveStart", c.t); // drum hit + braam on each main cut
+      }
+      realSFX.music("victory", last);
+    }
+    const vol = (o) => Object.assign({}, o, { vol: (o.vol === undefined ? 1 : o.vol) * SFXV });
     const voices = new Map();
     for (const e of ev) {
       const t = e.t + 0.02;
-      if (e.k === "play") realSFX.play(e.n, Object.assign({}, e.o, { at: t }));
-      else if (e.k === "music") realSFX.music(e.n, t);
+      if (!SFXV && e.k !== "music") continue;
+      if (e.k === "play") realSFX.play(e.n, Object.assign(vol(e.o), { at: t }));
+      else if (e.k === "music") { if (MUSIC) realSFX.music(e.n, t); }
       else if (e.k === "voice") voices.set(e.id, e.kind === "turret" ? realSFX.turret() : realSFX.engine(e.kind));
-      else if (e.k === "set") { const v = voices.get(e.id); if (v) v.set(Object.assign({}, e.o, { at: t })); }
+      else if (e.k === "set") { const v = voices.get(e.id); if (v) v.set(Object.assign(vol(e.o), { at: t })); }
       else if (e.k === "stop") { const v = voices.get(e.id); if (v) v.stop(t); }
     }
-    for (const c of status.cuts.slice(1)) realSFX.play("whoosh", { at: c, vol: 0.5, important: true, gap: 0 });
-    realSFX.music("waveStart", 0);
+    if (SFXV) for (const c of status.cutInfo.slice(1)) realSFX.play("whoosh", { at: c.t, vol: c.sub ? 0.3 : 0.5, important: true, gap: 0 });
     for (const v of voices.values()) v.stop(len);
     const buf = await oc.startRendering();
+    if (opts.musicOnly || opts.sfxOnly) { // stem level check only
+      const d = buf.getChannelData(0); let sq = 0, pk = 0;
+      for (let i = 0; i < d.length; i++) { sq += d[i] * d[i]; pk = Math.max(pk, Math.abs(d[i])); }
+      return { rmsDb: 10 * Math.log10(sq / d.length), peak: pk };
+    }
     // 16-bit WAV
     const ch = [buf.getChannelData(0), buf.getChannelData(1)], n = buf.length;
     const ab = new ArrayBuffer(44 + n * 4), dv = new DataView(ab);
