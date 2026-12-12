@@ -101,15 +101,26 @@
     transition: transform .12s, border-color .12s; position: relative; overflow: hidden; }
   .lv:hover { transform: translateY(-3px); border-color: #ffe14d; }
   .lv.cur { border-color: #ffe14d; }
-  .lv.done::after { content: "✓"; position: absolute; right: 8px; top: 4px; font-size: 20px; color: #9ef09e; }
-  .lv.locked { filter: brightness(.3) grayscale(.7); cursor: not-allowed; }
-  .lv.locked:hover { transform: none; border-color: rgba(255,255,255,.75); }
+  .lv .tryzub { position: absolute; right: 7px; top: 6px; width: 24px; height: 30px; filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 3px rgba(0,0,0,.7)); }
   .lv-field { background: linear-gradient(#7fb0e0 0 45%, #5d8b3b 45%); }
   .lv-mud { background: linear-gradient(#8a9298 0 45%, #5a4733 45%); }
   .lv-night { background: linear-gradient(#0a1428 0 45%, #1d3318 45%); }
   .lv-snow { background: linear-gradient(#9fb4c8 0 45%, #e4ecf1 45%); }
-  #lvDesc { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 15px; color: #dbe4f3; min-height: 44px; max-width: 640px; margin: 0 0 14px; line-height: 1.45; }
+  #lvDesc { white-space: pre-line; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 15px; color: #dbe4f3; min-height: 66px; max-width: 640px; margin: 0 0 14px; line-height: 1.45; }
   #lvWrap.hidden { display: none; }
+
+  #ovBtns { display: flex; gap: 14px; align-items: center; }
+  .sec { font-family: Impact, sans-serif; font-size: 26px; padding: 8px 28px; background: rgba(255,255,255,.12); color: #fff; border: 2px solid rgba(255,255,255,.7); border-radius: 6px; cursor: pointer; letter-spacing: 1px; }
+  .sec:hover { background: rgba(255,255,255,.25); }
+  #statsScreen { position: fixed; inset: 0; z-index: 7; background: rgba(4,8,18,.96); overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 26px 16px; }
+  #statsScreen.hidden { display: none; }
+  #statsScreen h2 { font-size: 46px; margin: 0 0 14px; color: #ffe14d; letter-spacing: 2px; text-shadow: 0 3px 0 #1c4fa0; }
+  #statsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px 26px; width: min(1180px, 100%); margin-bottom: 18px; }
+  .st-sec h3 { font-size: 22px; margin: 0 0 6px; color: #fff; border-bottom: 2px solid rgba(255,255,255,.3); padding-bottom: 3px; letter-spacing: 1px; font-weight: normal; }
+  .st-row { display: flex; justify-content: space-between; gap: 12px; font-family: Consolas, "Lucida Console", "Courier New", monospace; font-size: 15px; color: #cfd8e8; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .st-row b { color: #fff; font-weight: 600; }
+  #statsBtns { display: flex; gap: 14px; }
+  #nv.heat { background: radial-gradient(circle at 50% 50%, transparent 40%, rgba(0,0,0,.5) 66%, #000 86%); animation: none; }
 
   #loading { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; font-size: 34px; z-index: 9; }
 </style>
@@ -194,14 +205,19 @@
     <tr><td><b>1</b> rifle <b>2</b> pistol <b>3</b> shovel</td><td><b>Wheel</b> cycle weapon</td><td><b>V</b> shovel strike</td></tr>
     <tr><td><b>G</b> grenade</td><td><b>T</b> place mine</td><td><b>E</b> crate / vehicle</td></tr>
     <tr><td><b>Z</b> <b>X</b> <b>C</b> squad orders</td><td><b>Q</b> strike drone</td><td><b>F</b> bomber drone</td></tr>
-    <tr><td><b>N</b> start wave early</td><td><b>H</b> view · <b>B</b> night vision</td><td><b>P</b> / <b>Esc</b> pause</td></tr>
-    <tr><td colspan="3">🎮 Xbox: <b>LS</b> move · <b>RS</b> aim · <b>RT</b> fire · <b>LT</b> aim · <b>A</b> use · <b>B</b> shovel · <b>X</b> reload · <b>Y</b> swap weapon · <b>LB</b> mine · <b>RB</b> grenade · <b>D-pad</b> ↑ strike drone ↓ start wave ← squad order → night vision · <b>Back</b> bomber · <b>Start</b> pause</td></tr>
+    <tr><td><b>N</b> start wave early</td><td><b>H</b> view · <b>B</b> vision mode</td><td><b>P</b> / <b>Esc</b> pause</td></tr>
+    <tr><td colspan="3">🎮 Xbox: <b>LS</b> move · <b>RS</b> aim · <b>RT</b> fire · <b>LT</b> aim · <b>A</b> use · <b>B</b> shovel · <b>X</b> reload · <b>Y</b> swap weapon · <b>LB</b> mine · <b>RB</b> grenade · <b>D-pad</b> ↑ strike drone ↓ start wave ← squad order → vision mode · <b>Back</b> bomber · <b>Start</b> pause</td></tr>
   </table>
   <div id="lvWrap">
     <div id="levels"></div>
     <div id="lvDesc">Pick a level. Clear a level to unlock the next one.</div>
   </div>
-  <button id="go">START</button>
+  <div id="ovBtns"><button id="go">START</button><button id="statsBtn" class="sec">STATS</button></div>
+</div>
+<div id="statsScreen" class="hidden">
+  <h2>SERVICE RECORD</h2>
+  <div id="statsGrid"></div>
+  <div id="statsBtns"><button id="statsBack" class="sec">BACK</button><button id="statsReset" class="sec">RESET</button></div>
 </div>
 <div id="loading">Loading…</div>
 

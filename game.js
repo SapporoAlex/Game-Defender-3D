@@ -89,7 +89,8 @@
     mud: {
       fog: 0x8d958f, fogN: 20, fogF: 120, skyTop: 0x59636c, hemiSky: 0x9aa3a8, hemiGround: 0x4a3f30, hemiI: 0.85, sunC: 0xd8d0c0, sunI: 1.15, exposure: 1.0,
       base: "#5a4733", speckle: ["#4a3a29", "#6b5640", "#3e3022", "#7a6446", "#52402c", "#5f5a3a", "#55623a"], flowers: false,
-      trees: 60, leaf1: 0x3b4a2a, leaf2: 0x44532f, hill1: 0x4a5240, hill2: 0x3e4538, rain: true, mud: true
+      trees: 60, leaf1: 0x3b4a2a, leaf2: 0x44532f, hill1: 0x4a5240, hill2: 0x3e4538, rain: true, mud: true,
+      tallGrass: ["#5d6232", "#6f7238", "#4f5229", "#7a7a44"]
     },
     night: {
       fog: 0x04070c, fogN: 3, fogF: 55, skyTop: 0x02050c, hemiSky: 0x16213a, hemiGround: 0x070a06, hemiI: 0.13, sunC: 0x7a93d0, sunI: 0.16, exposure: 1.0,
@@ -134,6 +135,33 @@
   };
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
+
+  // ---- lifetime stats + per-level progress (saved in localStorage)
+  const STAT_KEY = "defender-hold-the-line.stats";
+  const PROG_KEY = "defender-hold-the-line.progress";
+  const newStats = () => ({ shots: 0, hits: 0, headshots: 0, kills: 0, soldiers: 0, tanks: 0, bosses: 0, squadKills: 0, weapon: {}, grenades: 0, minesPlaced: 0, dronesDown: 0, deaths: 0, squadLost: 0, wavesCleared: 0, breached: 0, levelsWon: 0, levelsPlayed: 0, time: 0 });
+  function readJson(key) {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "null");
+    } catch (e) {
+      return null;
+    }
+  }
+  function writeJson(key, v) {
+    try {
+      localStorage.setItem(key, JSON.stringify(v));
+    } catch (e) {}
+  }
+  let STATS = Object.assign(newStats(), readJson(STAT_KEY) || {});
+  STATS.weapon = Object.assign({}, STATS.weapon);
+  let statSaveT = 15;
+  const saveStats = () => writeJson(STAT_KEY, STATS);
+  window.addEventListener("pagehide", saveStats);
+  // progress: which levels are beaten (any order) and the player's kills per level
+  const PROG = Object.assign({ done: [], best: {}, total: {}, victory: false }, readJson(PROG_KEY) || {});
+  if (!Array.isArray(PROG.done)) PROG.done = [];
+  { const old = readJson(PROG_KEY); if (old && typeof old.cleared === "number") for (let i = 0; i < old.cleared; i++) if (!PROG.done.includes(i)) PROG.done.push(i); }
+  const saveProg = () => writeJson(PROG_KEY, PROG);
 
   // ---------------------------------------------------------------- renderer
   const canvas = $("view");
@@ -259,11 +287,11 @@
 
   function applyTheme(th) {
     TH = th;
-    const nv = nvOn && th.night;
-    scene.fog.color.setHex(nv ? 0x071a0a : th.fog);
-    scene.fog.near = nv ? 12 : th.fogN;
-    scene.fog.far = nv ? 165 : th.fogF;
-    paintSky(nv ? 0x0b2a10 : th.skyTop, nv ? 0x0d3314 : th.fog);
+    const nv = nvOn && th.night, heat = heatOn && th.night;
+    scene.fog.color.setHex(heat ? 0x0b0b0b : nv ? 0x071a0a : th.fog);
+    scene.fog.near = heat ? 25 : nv ? 12 : th.fogN;
+    scene.fog.far = heat ? 210 : nv ? 165 : th.fogF;
+    paintSky(heat ? 0x060606 : nv ? 0x0b2a10 : th.skyTop, heat ? 0x0e0e0e : nv ? 0x0d3314 : th.fog);
     hemi.color.setHex(nv ? 0xffffff : th.hemiSky);
     hemi.groundColor.setHex(nv ? 0x9a9a9a : th.hemiGround);
     hemi.intensity = nv ? 2.3 : th.hemiI;
@@ -272,45 +300,119 @@
     renderer.toneMappingExposure = nv ? 1.35 : th.exposure;
     rain.visible = !!th.rain;
     snow.visible = !!th.snow;
-    stars.visible = !!th.night && !nv;
-    moon.visible = !!th.night && !nv;
+    stars.visible = !!th.night && !nv && !heat;
+    moon.visible = !!th.night && !nv && !heat;
     for (const l of flashLights) {
       if (th.night && !l.parent) scene.add(l);
       else if (!th.night && l.parent) scene.remove(l);
     }
   }
 
-  // enemies glow bright in night vision
-  const NV_GLOW = new THREE.MeshBasicMaterial({ color: 0x8a8a8a, fog: false });
-  function applyGlow(u, on) {
-    if (u.def.sniper) { // snipers stay dark in night vision: only their eyes show
-      if (u.eyes) u.eyes.visible = on;
-      return;
-    }
+  // ---- vision modes (night level): 0 normal · 1 night vision (light amplification, green) · 2 thermal
+  let heatOn = false;
+  // in night vision enemies get a faint flat tint so they read a little better, without glowing
+  const NV_GLOW = new THREE.MeshBasicMaterial({ color: 0x4a4a4a, fog: false });
+  // thermal palette: bodies hot (white / light grey), gear and vehicles warm, the world cold and dark
+  const HEAT = {
+    hot: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
+    warm: new THREE.MeshBasicMaterial({ color: 0xb8b8b8, fog: false }),
+    gear: new THREE.MeshBasicMaterial({ color: 0x5a5a5a, fog: false }),
+    corpse: new THREE.MeshBasicMaterial({ color: 0x8e8e8e, fog: false }),
+    veh: new THREE.MeshBasicMaterial({ color: 0x9a9a9a, fog: false }),
+    wreck: new THREE.MeshBasicMaterial({ color: 0x585858, fog: false })
+  };
+  const SKIN_HEX = 0xd2a679;
+  function heatUnitMat(u, m) {
+    if (u.def && u.def.vehicle) return u.alive ? HEAT.veh : HEAT.wreck;
+    if (!u.alive) return HEAT.corpse;
+    const c = m.color;
+    if (!m.map && c && c.getHex() === SKIN_HEX) return HEAT.hot; // faces
+    if (m.map) return HEAT.warm; // uniforms, helmets, packs (textured)
+    if (c && c.r + c.g + c.b < 0.45) return HEAT.gear; // rifles, boots, goggles
+    return HEAT.warm;
+  }
+  function setUnitMats(u, fn) {
     u.model.root.traverse((o) => {
       if (!o.isMesh) return;
-      if (on) {
-        if (!o.userData.origMat) o.userData.origMat = o.material;
-        o.material = NV_GLOW;
-      } else if (o.userData.origMat) {
+      if (o.userData.origMat) {
         o.material = o.userData.origMat;
         o.userData.origMat = null;
       }
+      const m = fn && fn(o.material);
+      if (m) {
+        o.userData.origMat = o.material;
+        o.material = m;
+      }
     });
   }
+  function applyVision(u) {
+    if (!u.model) return;
+    if (heatOn) {
+      setUnitMats(u, (m) => heatUnitMat(u, m));
+      if (u.eyes) u.eyes.visible = false;
+    } else if (nvOn && u.team === "enemy" && u.alive) {
+      if (u.def.sniper) { // snipers stay dark in night vision: only their eyes show
+        setUnitMats(u, null);
+        if (u.eyes) u.eyes.visible = true;
+      } else setUnitMats(u, () => NV_GLOW);
+    } else {
+      setUnitMats(u, null);
+      if (u.eyes) u.eyes.visible = false;
+    }
+  }
+  // the static world goes cold in thermal (alpha-tested foliage keeps its cut-out shape)
+  const heatWorldCache = new Map();
+  function heatWorldMat(m) {
+    if (!heatWorldCache.has(m.uuid)) {
+      const c = m.color ? m.color : new THREE.Color(0.3, 0.3, 0.3);
+      const v = 0.026 + (c.r + c.g + c.b) * 0.01;
+      heatWorldCache.set(m.uuid, new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v), map: m.alphaTest ? m.map : null, alphaTest: m.alphaTest || 0, side: m.side, transparent: !!m.transparent, opacity: m.opacity }));
+    }
+    return heatWorldCache.get(m.uuid);
+  }
+  function setWorldHeat(on) {
+    worldGroup.traverse((o) => {
+      if (!o.isMesh) return;
+      if (on && !o.userData.coldMat) {
+        o.userData.coldMat = o.material;
+        o.material = Array.isArray(o.material) ? o.material.map(heatWorldMat) : heatWorldMat(o.material);
+      } else if (!on && o.userData.coldMat) {
+        o.material = o.userData.coldMat;
+        o.userData.coldMat = null;
+      }
+    });
+  }
+  // fire, flashes and tracers burn white in thermal
+  function hc(color) {
+    if (!heatOn) return color;
+    const r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+    return r > 150 && r >= b ? 0xffffff : color;
+  }
   const NV_FILTER = "grayscale(1) sepia(1) hue-rotate(78deg) saturate(4) brightness(1.2) contrast(1.15)";
-  function setNV(on) {
-    on = !!on && !!LEVEL.night;
-    if (on === nvOn) return;
-    nvOn = on;
-    syncFilter();
-    $("nv").classList.toggle("hidden", !on);
+  const HEAT_FILTER = "grayscale(1) contrast(1.35) brightness(1.05) blur(0.5px)";
+  const VISION_NAMES = ["NORMAL", "NIGHT VISION", "THERMAL"];
+  function visionMode() {
+    return heatOn ? 2 : nvOn ? 1 : 0;
+  }
+  function setVision(mode) {
+    mode = LEVEL.night ? mode : 0;
+    const nv = mode === 1, heat = mode === 2;
+    if (nv === nvOn && heat === heatOn) return;
+    nvOn = nv;
+    heatOn = heat;
+    $("nv").classList.toggle("hidden", !nv && !heat);
+    $("nv").classList.toggle("heat", heat);
+    setWorldHeat(heat);
     applyTheme(TH);
-    for (const e of G.enemies) applyGlow(e, on);
+    for (const u of [...G.enemies, ...G.friends, ...G.corpses]) applyVision(u);
+    if (player.model) applyVision(player);
+    syncFilter();
   }
   function toggleNV() {
     if (G.mode !== "playing" || !LEVEL.night || G.piloting) return;
-    setNV(!nvOn);
+    const m = (visionMode() + 1) % 3;
+    setVision(m);
+    msg(`VISION: ${VISION_NAMES[m]}`, 1.2);
     play("reinf", 0.25, 0.1);
   }
 
@@ -332,13 +434,25 @@
     }
   }
   function makeTex(kind, color) {
-    const S = 128;
+    const S = 128, R = 2; // designed in 128 units, rendered at 256 px
     const c = document.createElement("canvas");
-    c.width = c.height = S;
+    c.width = c.height = S * R;
     const x = c.getContext("2d");
+    x.scale(R, R);
     x.fillStyle = shade(color, 1);
     x.fillRect(0, 0, S, S);
-    if (kind === "camo") {
+    if (kind === "pixel") { // digital (pixel) camo: blocky clusters in four tones, tiles seamlessly
+      const cell = 4, n = S / cell, TAU = Math.PI * 2;
+      const pal = [shade(color, 0.55), shade(color, 1.0), shade(0x8c8a62, 1), shade(0x4c3d2b, 1)];
+      const ph = [srnd() * 6, srnd() * 6, srnd() * 6, srnd() * 6];
+      for (let gy = 0; gy < n; gy++) for (let gx = 0; gx < n; gx++) {
+        const v = Math.sin((gx * TAU * 3) / n + ph[0]) * Math.cos((gy * TAU * 2) / n + ph[1]) + 0.8 * Math.sin(((gx + gy) * TAU * 2) / n + ph[2]) + 0.5 * Math.cos(((gx - gy) * TAU * 5) / n + ph[3]) + (srnd() - 0.5) * 1.3;
+        x.fillStyle = pal[v < -0.8 ? 3 : v < 0.05 ? 1 : v < 0.85 ? 0 : 2];
+        x.fillRect(gx * cell, gy * cell, cell, cell);
+      }
+      x.fillStyle = "rgba(0,0,0,0.12)"; // fabric weave
+      for (let i = 0; i < S; i += 2) x.fillRect(0, i, S, 0.5);
+    } else if (kind === "camo") {
       for (let i = 0; i < 26; i++) {
         x.fillStyle = shade(color, [0.55, 0.75, 1.25, 1.4][i % 4]);
         x.beginPath();
@@ -411,6 +525,16 @@
       grain(x, 600, S, 0.2);
     } else { // grit
       grain(x, 1800, S, 0.3);
+      for (let i = 0; i < 40; i++) { // pebbles / pits
+        x.fillStyle = `rgba(${srnd() > 0.5 ? "255,255,255" : "0,0,0"},${0.06 + srnd() * 0.12})`;
+        x.beginPath(); x.ellipse(srnd() * S, srnd() * S, 1 + srnd() * 3, 0.8 + srnd() * 2, srnd() * 3, 0, 7); x.fill();
+      }
+    }
+    x.setTransform(1, 0, 0, 1, 0, 0); // fine full-resolution detail on every texture
+    for (let i = 0; i < 2600; i++) {
+      const v = srnd() > 0.5 ? 255 : 0;
+      x.fillStyle = `rgba(${v},${v},${v},${srnd() * 0.09})`;
+      x.fillRect(srnd() * S * R, srnd() * S * R, 1, 1);
     }
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -456,25 +580,38 @@
 
   function groundTexture(th) {
     const c = document.createElement("canvas");
-    c.width = c.height = 256;
+    const N = 512, k = N / 256;
+    c.width = c.height = N;
     const x = c.getContext("2d");
     x.fillStyle = th.base;
-    x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2600; i++) {
+    x.fillRect(0, 0, N, N);
+    for (let i = 0; i < 2600 * k * k; i++) {
       x.fillStyle = th.speckle[(Math.random() * th.speckle.length) | 0];
-      const s = 1 + Math.random() * 3;
-      x.fillRect(Math.random() * 256, Math.random() * 256, s, s * (1 + Math.random() * 2));
+      const s = (1 + Math.random() * 3) * (k * 0.75);
+      x.fillRect(Math.random() * N, Math.random() * N, s, s * (1 + Math.random() * 2));
+    }
+    if (th.tallGrass || th.mud) { // short grass blades
+      x.lineWidth = 1;
+      for (let i = 0; i < 9000; i++) {
+        const bx = Math.random() * N, by = Math.random() * N, h = 3 + Math.random() * 6;
+        x.strokeStyle = th.speckle[(Math.random() * th.speckle.length) | 0];
+        x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + (Math.random() - 0.5) * 3, by - h); x.stroke();
+      }
+    }
+    for (let i = 0; i < 1400; i++) { // fine light / shadow grain
+      x.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,.18)" : "rgba(255,255,255,.1)";
+      x.fillRect(Math.random() * N, Math.random() * N, 1, 1);
     }
     if (th.flowers) {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 240; i++) {
         x.fillStyle = Math.random() < 0.5 ? "#d9d36a" : "#e8e8e0";
-        x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+        x.fillRect(Math.random() * N, Math.random() * N, 2.5, 2.5);
       }
     } else if (th.mud) {
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 160; i++) {
         x.fillStyle = "rgba(25,18,10,.35)";
         x.beginPath();
-        x.ellipse(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 7, 1 + Math.random() * 3, 0, 0, 7);
+        x.ellipse(Math.random() * N, Math.random() * N, (2 + Math.random() * 7) * k, (1 + Math.random() * 3) * k, 0, 0, 7);
         x.fill();
       }
     }
@@ -734,21 +871,25 @@
       return false;
     };
     const spots = [];
-    for (let p = 0; p < 26; p++) {
-      const px = rnd(-FIELD_X + 6, FIELD_X - 6), pz = rnd(-175, -10), pr = rnd(4, 9.5);
-      const n = Math.round(pr * pr * 1.6);
+    for (let p = 0; p < 54; p++) { // waist-high patches
+      const px = rnd(-FIELD_X + 4, FIELD_X - 4), pz = rnd(-230, -8), pr = rnd(4, 11);
+      const n = Math.round(pr * pr * 2.0);
       for (let i = 0; i < n; i++) {
         const a = rnd(0, 6.28), d = pr * Math.sqrt(Math.random());
         const x = px + Math.cos(a) * d * 1.3, z = pz + Math.sin(a) * d;
-        if (!blocked(x, z)) spots.push([x, z]);
+        if (!blocked(x, z)) spots.push([x, z, 1]);
       }
+    }
+    for (let i = 0; i < 5000; i++) { // short tufts scattered over the whole field
+      const x = rnd(-FIELD_X - 8, FIELD_X + 8), z = rnd(-250, 40);
+      if (!blocked(x, z) || (z > -4 && Math.abs(z - 10) > 4 && Math.abs(z - 31) > 4 && Math.abs(z - LINE_Z) > 3)) spots.push([x, z, 0.38]);
     }
     const inst = new THREE.InstancedMesh(geo, m, spots.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    spots.forEach(([x, z], i) => {
-      const s = rnd(0.85, 1.15);
+    spots.forEach(([x, z, hgt], i) => {
+      const s = rnd(0.85, 1.15) * hgt;
       q.setFromAxisAngle(up, rnd(0, 6.28));
-      sc.set(rnd(0.9, 1.3), s, rnd(0.9, 1.3));
+      sc.set(rnd(0.9, 1.3) * (hgt < 1 ? 0.7 : 1), s, rnd(0.9, 1.3) * (hgt < 1 ? 0.7 : 1));
       ps.set(x, terrainY(x, z) - 0.05, z);
       inst.setMatrixAt(i, m4.compose(ps, q, sc));
       inst.setColorAt(i, col.setScalar(rnd(0.8, 1.1)));
@@ -1007,7 +1148,8 @@
     const body = new THREE.Group();
     body.scale.setScalar(o.scale || 1);
     root.add(body);
-    const mU = mat(o.uniform, { tex: "camo" }), mP = mat(o.pants, { tex: "camo" }), mH = mat(o.helmet, { tex: "grit", roughness: 0.55 }), mSkin = mat(0xd2a679), mD = mat(0x1c1c1c);
+    const camo = o.pixel ? "pixel" : "camo";
+    const mU = mat(o.uniform, { tex: camo }), mP = mat(o.pants, { tex: camo }), mH = mat(o.helmet, { tex: "grit", roughness: 0.55 }), mSkin = mat(0xd2a679), mD = mat(0x1c1c1c);
 
     const mkLeg = (x) => {
       const g = new THREE.Group();
@@ -1091,8 +1233,8 @@
     return { root, body, legL, legR, armL, armR, muzzle, marker, rifle: rifleG, pistol: pistolG, shovel: shovelG };
   }
 
-  const FRIEND_LOOK = { uniform: 0x4d6b3a, pants: 0x3f5530, helmet: 0x3a4d2a, vest: 0x2e3f22, band: 0x2f7be0, marker: 0x4aa8ff, nvg: true };
-  const PLAYER_LOOK = { uniform: 0x56753f, pants: 0x3f5530, helmet: 0x2f3f22, vest: 0x24331a, band: 0xffd500, pack: 0x2c3a20, extras: true, nvg: true };
+  const FRIEND_LOOK = { uniform: 0x4d6b3a, pants: 0x46603a, helmet: 0x3a4d2a, vest: 0x2e3f22, band: 0x2f7be0, marker: 0x4aa8ff, nvg: true, pixel: true };
+  const PLAYER_LOOK = { uniform: 0x56753f, pants: 0x4a6640, helmet: 0x2f3f22, vest: 0x24331a, band: 0xffd500, pack: 0x2c3a20, extras: true, nvg: true, pixel: true };
   const ENEMY_LOOK = {
     sniper: { uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323 },
     rifle: { uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323 },
@@ -1404,7 +1546,7 @@
       for (const e of [...G.enemies]) {
         if (Math.hypot(e.x - apc.x, e.z - apc.z) < apc.r + e.r + 0.3 && e.def.scale < 1.5) {
           spawnFx(e.x, 0.6, e.z, 0xcc3322, 6, 4, 0.12, 0.4);
-          killUnit(e);
+          killUnit(e, false, "runover");
         }
       }
     }
@@ -1440,13 +1582,15 @@
     let dir = P.clone().sub(_mzApc);
     if (dir.length() < 5) dir = f.clone();
     dir.normalize();
-    fireShot(player, _mzApc.x, _mzApc.y, _mzApc.z, dir.x, dir.y, dir.z, 0.012 + (Math.abs(apc.speed) > 1 ? 0.006 : 0), 24, _mzApc.clone(), 300);
+    fireShot(player, _mzApc.x, _mzApc.y, _mzApc.z, dir.x, dir.y, dir.z, 0.012 + (Math.abs(apc.speed) > 1 ? 0.006 : 0), 24, _mzApc.clone(), 300, apc.kind === "tank" ? "tankmg" : "apc");
+    STATS.shots++;
     shake = Math.min(1, shake + 0.015);
     play("fire", 0.3, 0.05);
   }
 
   function fireCannon() {
     G.cannonCd = 1.6;
+    STATS.shots++;
     const cp = Math.cos(player.pitch);
     const f = new THREE.Vector3(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
     apc.model.muzzle.getWorldPosition(_mzApc);
@@ -1462,11 +1606,11 @@
     puff(_mzApc.x, _mzApc.y, _mzApc.z, 0x999999, 1.2, 4);
     shake = Math.min(1, shake + 0.3);
     rumble(0.9, 0.5, 220);
-    if (hit.kind !== "none") explode(end.x, Math.max(end.y, 0.5), end.z, 7, 280);
+    if (hit.kind !== "none") explode(end.x, Math.max(end.y, 0.5), end.z, 7, 280, "cannon");
   }
 
   // area damage to enemies (player explosives); ignores armour
-  function explode(x, y, z, radius, dmg) {
+  function explode(x, y, z, radius, dmg, src) {
     spawnFx(x, y, z, 0xff8a1f, 28, 12, 0.2, 0.9);
     spawnFx(x, y, z, 0xffd27a, 12, 16, 0.12, 0.5);
     puff(x, y, z, 0x333333, 1.8, 6);
@@ -1476,11 +1620,11 @@
     for (const e of [...G.enemies]) {
       const d = Math.hypot(e.x - x, e.z - z), reach = radius + e.r;
       if (d < reach && y < e.h + 3) {
-        damageUnit(e, dmg * (1 - 0.65 * (d / reach)), false, true);
+        damageUnit(e, dmg * (1 - 0.65 * (d / reach)), false, true, src);
         any = true;
       }
     }
-    for (const d of [...eDrones]) if (Math.hypot(d.x - x, d.y - y, d.z - z) < radius + 2) { killDrone(d); any = true; }
+    for (const d of [...eDrones]) if (Math.hypot(d.x - x, d.y - y, d.z - z) < radius + 2) { killDrone(d, src); any = true; }
     if (any) hitMarker(false);
     if (Math.hypot(x - camPos.x, z - camPos.z) < 35) shake = Math.min(1, shake + 0.2);
   }
@@ -1594,7 +1738,7 @@
           d.y += (dy / dist) * sp;
           d.z += (dz / dist) * sp;
           if (dist < 2.0) {
-            explode(d.x, 1, d.z, 6.5, 190);
+            explode(d.x, 1, d.z, 6.5, 190, "fpv");
             done = true;
           }
         }
@@ -1615,8 +1759,8 @@
     if (G.piloting) return endPilot("DRONE RECALLED");
     if (G.pilotCd > 0) return msg(`BOMBER RECHARGING (${Math.ceil(G.pilotCd)}s)`, 1);
     G.piloting = true;
-    G.nvBeforePilot = nvOn;
-    if (LEVEL.night) setNV(true); // drone cameras have night vision
+    G.visionBeforePilot = visionMode();
+    if (LEVEL.night && !heatOn) setVision(1); // drone cameras have night vision (or keep thermal)
     mouse.fire = false;
     const mk = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.15, 24), new THREE.MeshBasicMaterial({ color: 0xff3b2f, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthTest: false }));
     mk.rotation.x = -Math.PI / 2;
@@ -1629,7 +1773,7 @@
     if (pilot) { scene.remove(pilot.model.root); scene.remove(pilot.marker); }
     pilot = null;
     G.piloting = false;
-    if (LEVEL.night) setNV(!!G.nvBeforePilot);
+    if (LEVEL.night) setVision(G.visionBeforePilot || 0);
     G.pilotCd = 12;
     mouse.fire = false;
     if (text) msg(text, 1.6);
@@ -1695,7 +1839,7 @@
       b.z += b.vz * dt;
       b.mesh.position.set(b.x, b.y, b.z);
       if (b.y <= terrainY(b.x, b.z) + 0.3) {
-        explode(b.x, terrainY(b.x, b.z) + 0.5, b.z, 7, 190);
+        explode(b.x, terrainY(b.x, b.z) + 0.5, b.z, 7, 190, "bomber");
         scene.remove(b.mesh);
         bombs.splice(i, 1);
       }
@@ -1733,9 +1877,10 @@
     if (Math.hypot(x - camPos.x, z - camPos.z) < 50) shake = Math.min(1, shake + 0.5);
     rumble(0.8, 0.6, 250);
   }
-  function killDrone(d) {
+  function killDrone(d, src) {
     if (!d.alive) return;
     d.alive = false;
+    if (src) STATS.dronesDown++;
     spawnFx(d.x, d.y, d.z, 0xff8a1f, 22, 9, 0.18, 0.7);
     spawnFx(d.x, d.y, d.z, 0xffd27a, 8, 12, 0.1, 0.4);
     puff(d.x, d.y, d.z, 0x333333, 1.4, 5);
@@ -1842,7 +1987,7 @@
   const tracerPool = [];
   function spawnFx(x, y, z, color, n, speed, size, life, gravity = GRAVITY_PARTICLE) {
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color, transparent: true }));
+      const m = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: hc(color), transparent: true }));
       m.position.set(x, y, z);
       m.scale.setScalar(size * rnd(0.6, 1.3));
       scene.add(m);
@@ -1853,7 +1998,7 @@
   }
   function flashAt(v, size = 0.28) {
     const night = !!TH.night;
-    const m = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, fog: false }));
+    const m = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: hc(0xffe9a0), transparent: true, fog: false }));
     m.position.copy(v);
     m.scale.setScalar(night ? size * 2.4 : size);
     if (night) {
@@ -1879,7 +2024,7 @@
       t = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color, transparent: true, fog: false }));
       scene.add(t);
     }
-    t.material.color.setHex(color);
+    t.material.color.setHex(heatOn ? 0xf0f0f0 : color);
     t.visible = true;
     const len = a.distanceTo(b);
     t.position.copy(a).add(b).multiplyScalar(0.5);
@@ -2005,33 +2150,45 @@
     if (player.hp <= 0) {
       player.hp = 0;
       player.alive = false;
+      STATS.deaths++;
       endGame(false, G.betrayal ? "Your own squad turned on you." : "You were killed in action.");
     }
   }
 
-  function damageUnit(u, dmg, headshot, heavy) {
+  // src: what dealt the damage — a player weapon tag (rifle, grenade, fpv, ...) or empty for the squad / enemies
+  function damageUnit(u, dmg, headshot, heavy, src) {
     if (!u.alive) return;
     if (u.isVehicle) return damageApc(dmg);
     if (G.betrayal && u.team === "friend" && !u.isPlayer) return; // the squad is invincible once turned
     if (u.isDrone) {
       u.hp -= dmg;
-      if (u.hp <= 0) killDrone(u);
+      if (u.hp <= 0) killDrone(u, src);
       return;
     }
     if (u.isPlayer) return hurtPlayer(dmg);
     if (u.def && u.def.armor && !heavy) dmg *= u.def.armor;
     u.hp -= dmg;
-    if (u.hp <= 0) killUnit(u, headshot);
+    if (u.hp <= 0) killUnit(u, headshot, src);
   }
 
-  function killUnit(u, headshot) {
+  function killUnit(u, headshot, src) {
     u.alive = false;
     u.deathT = 0;
     u.fallDir = Math.random() < 0.5 ? 1 : -1;
     if (u.team === "enemy") {
-      G.kills++;
+      if (src) { // the player's kill
+        G.kills++;
+        STATS.kills++;
+        if (u.def.boss) STATS.bosses++;
+        else if (u.def.vehicle) STATS.tanks++;
+        else STATS.soldiers++;
+        STATS.weapon[src] = (STATS.weapon[src] || 0) + 1;
+      } else {
+        G.squadKills++;
+        STATS.squadKills++;
+      }
       G.enemies.splice(G.enemies.indexOf(u), 1);
-      if (nvOn) applyGlow(u, false);
+      if (nvOn || heatOn) setUnitMats(u, null);
       puff(u.x, 0.5, u.z, 0x8a7a55, 0.7, 4);
       play("death", 0.25, 0.12);
       if (u.def.vehicle) {
@@ -2052,9 +2209,11 @@
       play("death", 0.3, 0.12);
       puff(u.x, 0.5, u.z, 0x8a7a55, 0.7, 4);
       if (u.model.marker) u.model.marker.visible = false;
+      if (!u.isPlayer) STATS.squadLost++;
       msg("Soldier down!", 1.2);
     }
     G.corpses.push(u);
+    if (heatOn) applyVision(u);
   }
 
   const hitEl = $("hit");
@@ -2098,7 +2257,8 @@
   }
 
   // shooter fires along (dx,dy,dz) from origin; applies damage to units on the opposing team
-  function fireShot(shooter, ox, oy, oz, dx, dy, dz, spread, dmg, muzzleV, maxT = 160) {
+  function fireShot(shooter, ox, oy, oz, dx, dy, dz, spread, dmg, muzzleV, maxT = 160, src) {
+    if (shooter.isPlayer && !src) src = player.weapon;
     const sx = rnd(-spread, spread), sy = rnd(-spread, spread);
     _v.set(dx + sx, dy + sy, dz + sx * 0.5).normalize();
     const targets = shooter.team === "friend" && G.betrayal && !shooter.isPlayer ? traitorTargets() : shooter.team === "friend" ? (eDrones.length ? G.enemies.concat(eDrones) : G.enemies) : enemyTargets();
@@ -2140,7 +2300,11 @@
       spawnFx(end.x, end.y, end.z, 0xffd27a, 3, 3, 0.07, 0.3);
       if (shooter.isPlayer) {
         hitMarker(head);
-        damageUnit(hit.unit, head ? dmg * 2.5 : dmg, head);
+        if (hit.unit.team === "enemy" || hit.unit.isDrone) {
+          STATS.hits++;
+          if (head) STATS.headshots++;
+        }
+        damageUnit(hit.unit, head ? dmg * 2.5 : dmg, head, false, src);
       } else {
         damageUnit(hit.unit, dmg, head);
       }
@@ -2150,6 +2314,7 @@
 
   // ----------------------------------------------------------------- spawning
   function addSoldierModel(look) {
+    if (look.nvg && !LEVEL.night) look = Object.assign({}, look, { nvg: false }); // goggles only on the night raid
     const m = buildSoldier(look);
     scene.add(m.root);
     return m;
@@ -2290,6 +2455,11 @@
   }
 
   function spawnFriend(x, z) {
+    const v = spawnFriendRaw(x, z);
+    if (heatOn) applyVision(v);
+    return v;
+  }
+  function spawnFriendRaw(x, z) {
     const model = addSoldierModel(FRIEND_LOOK);
     const u = {
       team: "friend", x, z, yaw: 0, hp: 100, maxHp: 100, alive: true, r: 0.5, h: 1.85,
@@ -2321,7 +2491,7 @@
       u.cd = rnd(3, 8);
     }
     G.enemies.push(u);
-    if (nvOn) applyGlow(u, true);
+    if (nvOn || heatOn) applyVision(u);
     if (def.boss) {
       G.boss = u;
       $("boss").firstElementChild.textContent = LEVEL.bossName;
@@ -2383,6 +2553,7 @@
 
   function updateWaveFlow(dt) {
     if (G.waveState === "fighting" && G.enemies.length === 0) {
+      STATS.wavesCleared++;
       if (G.waveIdx >= LEVEL.waves.length) {
         endGame(true);
         return;
@@ -2636,6 +2807,7 @@
 
   function breach(u) {
     G.line -= u.def.breach;
+    STATS.breached++;
     spawnFx(u.x, 1, u.z, 0xff4136, 10, 6, 0.2, 0.5);
     play("boom", 0.4, 0.1);
     msg(G.line > 0 ? "THEY ARE THROUGH THE LINE!" : "LINE BROKEN", 1.2);
@@ -2891,6 +3063,7 @@
   function shootPlayer() {
     const w = WEAPONS[player.weapon], st = player.wp[player.weapon];
     st.ammo--;
+    STATS.shots++;
     player.fireCd = w.rate;
     const cp = Math.cos(player.pitch);
     const dx = -Math.sin(player.yaw) * cp, dy = Math.sin(player.pitch), dz = -Math.cos(player.yaw) * cp;
@@ -2919,7 +3092,7 @@
     for (const e of [...G.enemies]) {
       const dx = e.x - player.x, dz = e.z - player.z, d = Math.hypot(dx, dz);
       if (d < 2.5 + e.r && (dx * fx_ + dz * fz_) / (d || 1) > 0.2) {
-        damageUnit(e, 80, false);
+        damageUnit(e, 80, false, false, "shovel");
         puff(e.x, 1.2, e.z, 0xcc3322, 0.4, 3);
         hit = true;
       }
@@ -2937,6 +3110,7 @@
     if (player.grenCd > 0) return;
     if (kit.gren <= 0) return msg("NO GRENADES — RESUPPLY AT A CRATE", 1.4);
     kit.gren--;
+    STATS.grenades++;
     player.grenCd = 0.9;
     const cp = Math.cos(player.pitch + 0.18);
     const dx = -Math.sin(player.yaw) * cp, dy = Math.sin(player.pitch + 0.18), dz = -Math.cos(player.yaw) * cp;
@@ -2974,7 +3148,7 @@
       g.x = clamp(g.x, -FIELD_X, FIELD_X);
       g.mesh.position.set(g.x, g.y, g.z);
       if (g.fuse <= 0) {
-        explode(g.x, Math.max(g.y, 0.4), g.z, 6.5, 200);
+        explode(g.x, Math.max(g.y, 0.4), g.z, 6.5, 200, "grenade");
         scene.remove(g.mesh);
         grenades.splice(i, 1);
       }
@@ -3000,6 +3174,7 @@
     g.position.set(x, my, z);
     scene.add(g);
     kit.mines--;
+    STATS.minesPlaced++;
     mines.push({ x, z, armT: 1.2, mesh: g, lightMat });
     play("ammo", 0.5, 0.1);
   }
@@ -3013,7 +3188,7 @@
       if (m.armT > 0) continue;
       for (const e of G.enemies) {
         if (Math.hypot(e.x - m.x, e.z - m.z) < 1.5 + e.r * 0.5) {
-          explode(m.x, 0.4, m.z, 6, 260);
+          explode(m.x, 0.4, m.z, 6, 260, "mine");
           scene.remove(m.mesh);
           mines.splice(i, 1);
           break;
@@ -3100,7 +3275,9 @@
         setOrder(ks[(ks.indexOf(G.order) + 1) % ks.length]);
       }
     } else if (!$("overlay").classList.contains("hidden")) {
-      if (edge(0) || edge(9)) $("go").click();
+      if (!$("statsScreen").classList.contains("hidden")) { if (edge(0) || edge(1)) showStats(false); }
+      else if (edge(0) || edge(9)) $("go").click();
+      else if (edge(3)) showStats(true);
     }
     pad.prev = now;
     mouse.fire = !!(mouse.mFire || mouse.kFire || pad.fire);
@@ -3233,7 +3410,7 @@
   let curFilter = "";
   function syncFilter() {
     const cam = G.mode === "playing" && ((G.piloting && pilot) || apcSight());
-    const f = ((cam ? CAM_FILTER : "") + " " + (nvOn ? NV_FILTER : "")).trim();
+    const f = ((cam ? CAM_FILTER : "") + " " + (nvOn ? NV_FILTER : heatOn ? HEAT_FILTER : "")).trim();
     if (f !== curFilter) {
       curFilter = f;
       canvas.style.filter = f;
@@ -3390,7 +3567,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     const bossWave = G.waveIdx >= LEVEL.waves.length;
     $("wave").textContent = bossWave ? "FINAL WAVE" : G.waveIdx < 0 ? "" : `WAVE ${G.waveIdx + 1} / ${LEVEL.waves.length}`;
     $("sub").textContent =
-      G.waveState === "intermission" ? `PREP ${Math.ceil(G.timer)}s — mines · resupply · reload · ${pad.active ? "D-pad↓" : "N"} start now` : `Hostiles: ${G.enemies.length + G.spawnQueue.length}   Kills: ${G.kills}`;
+      G.waveState === "intermission" ? `PREP ${Math.ceil(G.timer)}s — mines · resupply · reload · ${pad.active ? "D-pad↓" : "N"} start now` : `Hostiles: ${G.enemies.length + G.spawnQueue.length}   Your kills: ${G.kills}`;
     $("ammo").innerHTML = G.piloting && pilot
       ? `BOMBS ${pilot.bombs}<small> BATT ${Math.ceil(pilot.battery)}s</small>`
       : G.inVeh && apc && apc.kind === "tank"
@@ -3401,7 +3578,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
             ? `SHOVEL<small> melee</small>`
             : `${player.wp[player.weapon].ammo}<small> / ${player.wp[player.weapon].res}</small>`;
     const wdef = WEAPONS[player.weapon];
-    $("kit").textContent = G.inVeh || G.piloting ? "" : `${wdef ? wdef.name : "SHOVEL"}  ·  GRENADES ${kit.gren}  ·  MINES ${kit.mines}` + (LEVEL.night ? `  ·  NIGHT VISION (${pad.active ? "D-pad →" : "B"}): ${nvOn ? "ON" : "OFF"}` : "");
+    $("kit").textContent = G.inVeh || G.piloting ? "" : `${wdef ? wdef.name : "SHOVEL"}  ·  GRENADES ${kit.gren}  ·  MINES ${kit.mines}` + (LEVEL.night ? `  ·  VISION (${pad.active ? "D-pad →" : "B"}): ${VISION_NAMES[visionMode()]}` : "");
     $("order").textContent = `ORDER: ${ORDERS[G.order].label}`;
     $("squad").textContent = `SQUAD: ${G.friends.length} soldier${G.friends.length === 1 ? "" : "s"}` + (LEVEL.drones ? `  ·  STRIKE (Q): ${G.droneCharges}  ·  BOMBER (F): ${G.pilotCd > 0 ? Math.ceil(G.pilotCd) + "s" : "READY"}` : "");
     $("reload").style.opacity = player.reloadT > 0 && !G.inVeh ? 1 : 0;
@@ -3439,6 +3616,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     G.line = LEVEL.lineHp;
     G.betrayal = false;
     G.kills = 0;
+    G.squadKills = 0;
     G.waveIdx = -1;
     G.waveState = "idle";
     G.spawnQueue = [];
@@ -3459,42 +3637,84 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     msg(LEVEL.night ? "NIGHT RAID — night vision (B) · drones (Q/F) · mines (T)" : LEVEL.drones ? "PREP TIME — mines (T) · crate (E) · tank + drones (Q/F)" : LEVEL.vehicle ? "AN APC IS WAITING — PRESS E" : "DEFEND THE LINE", 4);
   }
 
-  // ---- level select (progress saved in localStorage)
-  const SAVE_KEY = "defender-hold-the-line.progress";
-  function loadProgress() {
-    try {
-      const v = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
-      return clamp(v.cleared | 0, 0, LEVELS.length);
-    } catch (e) {
-      return 0;
-    }
+  // ---- level select: every level is open; beaten ones carry the trident
+  const TRIDENT_SVG = `<svg class="tryzub" viewBox="0 0 100 124" aria-hidden="true"><g fill="none" stroke="#ffd500" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M14 14 L14 80 Q14 98 34 98 L66 98 Q86 98 86 80 L86 14"/>
+    <path d="M14 62 Q34 62 50 82 Q66 62 86 62"/>
+    <path d="M50 30 L50 116"/><path d="M40 108 L60 108"/></g>
+    <path d="M50 2 L60 20 L50 34 L40 20 Z M14 4 L20 16 L8 16 Z M86 4 L92 16 L80 16 Z" fill="#ffd500"/></svg>`;
+  const LV_HINT = "Pick any level. Beaten levels carry the trident. Hover a level for details.";
+  function levelInfo(i) {
+    const L = LEVELS[i], done = PROG.done.includes(i);
+    return `${L.desc}\nYour kills here — best ${PROG.best[i] || 0} · total ${PROG.total[i] || 0}${done ? "   ·   BEATEN" : ""}`;
   }
-  function saveProgress() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ cleared }));
-    } catch (e) {}
+  function firstUnbeaten() {
+    for (let i = 0; i < LEVELS.length; i++) if (!PROG.done.includes(i)) return i;
+    return 0;
   }
-  let cleared = loadProgress(); // number of levels completed, in order
-  const LV_HINT = "Pick a level — completed levels and the next one are open. Hover a level for details.";
   function buildLevelSelect() {
     const grid = $("levels");
     grid.innerHTML = "";
     $("lvDesc").textContent = LV_HINT;
     LEVELS.forEach((L, i) => {
-      const locked = i > cleared;
+      const done = PROG.done.includes(i);
       const d = document.createElement("div");
-      d.className = `lv lv-${L.theme}` + (locked ? " locked" : "") + (i < cleared ? " done" : "") + (i === G.nextLevel && !locked ? " cur" : "");
-      d.textContent = L.short;
-      d.addEventListener("mouseenter", () => ($("lvDesc").textContent = (locked ? `LOCKED — clear ${LEVELS[i - 1].short} first.  ` : "") + L.desc));
+      d.className = `lv lv-${L.theme}` + (done ? " done" : "") + (i === G.nextLevel ? " cur" : "");
+      d.innerHTML = `<span>${L.short}</span>` + (done ? TRIDENT_SVG : "");
+      d.addEventListener("mouseenter", () => ($("lvDesc").textContent = levelInfo(i)));
       d.addEventListener("mouseleave", () => ($("lvDesc").textContent = LV_HINT));
       d.addEventListener("click", () => {
-        if (locked) return;
         if (!SND.fire) loadAudio();
         G.nextLevel = i;
         begin(i);
       });
       grid.appendChild(d);
     });
+  }
+
+  // ---- stats screen
+  const fmtTime = (t) => { const m = Math.floor(t / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m ${Math.floor(t % 60)}s`; };
+  function statsHtml() {
+    const S = STATS, W = S.weapon, w = (k) => W[k] || 0;
+    const acc = S.shots ? Math.round((S.hits / S.shots) * 100) + "%" : "—";
+    const sec = (title, rows) => `<div class="st-sec"><h3>${title}</h3>${rows.map(([k, v]) => `<div class="st-row"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
+    const lv = LEVELS.map((L, i) => [`${L.short}${PROG.done.includes(i) ? " ✔" : ""}`, `best ${PROG.best[i] || 0} · total ${PROG.total[i] || 0}`]);
+    return sec("Combat", [["Enemies killed (you)", S.kills], ["Soldiers killed", S.soldiers], ["Tanks destroyed", S.tanks], ["Bosses defeated", S.bosses], ["Enemy drones shot down", S.dronesDown], ["Headshots", S.headshots], ["Shots fired", S.shots], ["Hits", S.hits], ["Accuracy", acc]]) +
+      sec("Kills by weapon", [["Assault rifle", w("rifle")], ["Pistol", w("pistol")], ["Shovel", w("shovel")], ["Grenades", w("grenade")], ["Mines", w("mine")], ["APC 25mm", w("apc")], ["Tank cannon", w("cannon")], ["Tank MG", w("tankmg")], ["Run over", w("runover")], ["FPV drone", w("fpv")], ["Bomber drone", w("bomber")]]) +
+      sec("Campaign", [["Levels beaten", `${PROG.done.length} / ${LEVELS.length}`], ["Levels won (total)", S.levelsWon], ["Levels played", S.levelsPlayed], ["Waves cleared", S.wavesCleared], ["Enemies breached the line", S.breached], ["Deaths", S.deaths], ["Squad losses", S.squadLost], ["Kills by your squad", S.squadKills], ["Grenades thrown", S.grenades], ["Mines placed", S.minesPlaced], ["Time in combat", fmtTime(S.time)]]) +
+      sec("Your kills per level", lv);
+  }
+  function showStats(on) {
+    if (on) {
+      saveStats();
+      $("statsGrid").innerHTML = statsHtml();
+    }
+    $("statsScreen").classList.toggle("hidden", !on);
+  }
+  $("statsBtn").addEventListener("click", () => showStats(true));
+  $("statsBack").addEventListener("click", () => showStats(false));
+  $("statsReset").addEventListener("click", () => {
+    if (!confirm("Reset all stats and level progress? This cannot be undone.")) return;
+    STATS = newStats();
+    Object.assign(PROG, { done: [], best: {}, total: {}, victory: false });
+    saveStats();
+    saveProg();
+    $("statsGrid").innerHTML = statsHtml();
+    buildLevelSelect();
+  });
+
+  // victory music (only on the campaign victory screen)
+  let victoryMusic = null;
+  function victoryTune(on) {
+    if (on) {
+      if (!victoryMusic) {
+        victoryMusic = new Audio("assets/win.mp3");
+        victoryMusic.loop = true;
+      }
+      victoryMusic.volume = 0.6;
+      victoryMusic.currentTime = 0;
+      victoryMusic.play().catch(() => {});
+    } else if (victoryMusic) victoryMusic.pause();
   }
 
   function showOverlay(title, sub, text, btn) {
@@ -3514,19 +3734,32 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     G.mode = won ? "won" : "lost";
     clearMouse();
     if (document.pointerLockElement) document.exitPointerLock();
-    const stats = `Kills: ${G.kills}   Squad survivors: ${G.friends.length}   Line: ${Math.ceil(G.line)}/${LEVEL.lineHp}.`;
+    const i = G.levelIdx;
+    PROG.total[i] = (PROG.total[i] || 0) + G.kills;
+    PROG.best[i] = Math.max(PROG.best[i] || 0, G.kills);
+    const stats = `Your kills: ${G.kills}   Squad kills: ${G.squadKills}   Squad survivors: ${G.friends.length}   Line: ${Math.ceil(G.line)}/${LEVEL.lineHp}.`;
     if (won) {
-      const last = G.levelIdx >= LEVELS.length - 1;
-      cleared = Math.max(cleared, G.levelIdx + 1);
-      saveProgress();
-      G.nextLevel = last ? 0 : G.levelIdx + 1;
+      STATS.levelsWon++;
+      if (!PROG.done.includes(i)) PROG.done.push(i);
+      const allNow = PROG.done.length >= LEVELS.length, firstVictory = allNow && !PROG.victory;
+      if (firstVictory) PROG.victory = true;
+      G.nextLevel = allNow ? (i + 1) % LEVELS.length : firstUnbeaten();
       const next = LEVELS[G.nextLevel];
-      const text = last
-        ? `${stats} All ${LEVELS.length} levels held — campaign complete.`
-        : `${stats} Next: ${next.name}${next.night ? " — a night raid: night vision goggles and drones." : next.vehicle ? (next.drones ? " — a tank and drones are at your command." : " — an APC is waiting for you behind the line.") : "."}`;
-      play(last ? "win" : "clear", 0.7);
-      setTimeout(() => showOverlay(last ? "CAMPAIGN COMPLETE" : "LEVEL CLEARED", "The line holds.", text, last ? "PLAY AGAIN" : "NEXT LEVEL"), 1800);
+      saveProg();
+      saveStats();
+      if (firstVictory) { // every level beaten: the victory screen, with music
+        play("win", 0.7);
+        setTimeout(() => {
+          showOverlay("VICTORY", "Every line held. Glory to the defenders.", `${stats}  All ${LEVELS.length} levels beaten. Career: ${STATS.kills} kills · ${STATS.tanks} tanks · ${STATS.wavesCleared} waves cleared. Every level now carries the trident.`, "PLAY AGAIN");
+          victoryTune(true);
+        }, 1800);
+      } else {
+        play("clear", 0.7);
+        setTimeout(() => showOverlay("LEVEL CLEARED", "The line holds.", `${stats} Next: ${next.name}.`, "NEXT LEVEL"), 1800);
+      }
     } else {
+      saveProg();
+      saveStats();
       G.nextLevel = G.levelIdx;
       play("empty", 0.7);
       setTimeout(() => showOverlay("FALL BACK!", "Mission failed", `${reason} ${stats}`, "TRY AGAIN"), 1500);
@@ -3534,9 +3767,10 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   }
 
   function begin(idx = 0) {
-    nvOn = false;
-    syncFilter();
-    $("nv").classList.add("hidden");
+    victoryTune(false);
+    showStats(false);
+    setVision(0);
+    STATS.levelsPlayed++;
     G.levelIdx = idx;
     LEVEL = LEVELS[idx];
     if (TH !== THEMES[LEVEL.theme] || !worldBuilt) {
@@ -3545,6 +3779,8 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       buildWorld();
       worldBuilt = true;
     }
+    if (player.model) scene.remove(player.model.root); // rebuild: goggles depend on the level
+    player.model = addSoldierModel(PLAYER_LOOK);
     resetGame();
     G.mode = "playing";
     $("overlay").classList.add("hidden");
@@ -3658,6 +3894,9 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   // -------------------------------------------------------------------- loop
   function update(dt) {
     G.time += dt;
+    STATS.time += dt;
+    statSaveT -= dt;
+    if (statSaveT <= 0) { statSaveT = 15; saveStats(); }
     padLook(dt);
     updatePlayer(dt);
     updateGrenades(dt);
@@ -3733,7 +3972,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   }
 
   // -------------------------------------------------------------------- init
-  const startIdx = params.has("level") ? clamp((parseInt(params.get("level"), 10) || 1) - 1, 0, LEVELS.length - 1) : Math.min(cleared, LEVELS.length - 1);
+  const startIdx = params.has("level") ? clamp((parseInt(params.get("level"), 10) || 1) - 1, 0, LEVELS.length - 1) : firstUnbeaten();
   G.nextLevel = startIdx;
   let worldBuilt = false;
   TH = THEMES[LEVELS[startIdx].theme];
@@ -3753,5 +3992,5 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     begin(startIdx);
   }
 
-  window.__g = { surfaces, groundY, setNV, toggleNV, nv: () => nvOn, eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
+  window.__g = { surfaces, groundY, setVision, toggleNV, nv: () => visionMode(), eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
 })();
