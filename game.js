@@ -154,6 +154,9 @@
       localStorage.setItem(key, JSON.stringify(v));
     } catch (e) {}
   }
+  const SET_KEY = "defender-hold-the-line.settings";
+  const SETTINGS = Object.assign({ sens: 1, padSens: 1, invertY: false }, readJson(SET_KEY) || {});
+  const saveSettings = () => writeJson(SET_KEY, SETTINGS);
   let STATS = Object.assign(newStats(), readJson(STAT_KEY) || {});
   STATS.weapon = Object.assign({}, STATS.weapon);
   let statSaveT = 15;
@@ -1563,6 +1566,7 @@
         if (Math.hypot(e.x - apc.x, e.z - apc.z) < apc.r + e.r + 0.3 && e.def.scale < 1.5) {
           spawnFx(e.x, 0.6, e.z, 0xcc3322, 6, 4, 0.12, 0.4);
           killUnit(e, false, "runover");
+          play("death", 0.45, 0.08); // the scream: run over
         }
       }
     }
@@ -2206,7 +2210,6 @@
       G.enemies.splice(G.enemies.indexOf(u), 1);
       if (nvOn || heatOn) setUnitMats(u, null);
       puff(u.x, 0.5, u.z, 0x8a7a55, 0.7, 4);
-      play("death", 0.25, 0.12);
       if (u.def.vehicle) {
         spawnFx(u.x, 1.5, u.z, 0xff8a1f, 30, 12, 0.2, 1);
         puff(u.x, 1.5, u.z, 0x222222, 2, 8);
@@ -2222,7 +2225,6 @@
       }
     } else {
       G.friends.splice(G.friends.indexOf(u), 1);
-      play("death", 0.3, 0.12);
       puff(u.x, 0.5, u.z, 0x8a7a55, 0.7, 4);
       if (u.model.marker) u.model.marker.visible = false;
       if (!u.isPlayer) STATS.squadLost++;
@@ -2863,7 +2865,7 @@
           if (u.melee <= 0) {
             u.melee = def.rate;
             damageUnit(u.target, def.dmg, false);
-            if (u.target.isPlayer) play("hurt", 0.3, 0.2);
+            if (u.target.isPlayer) { play("hurt", 0.3, 0.2); play("death", 0.4, 0.25); } // the scream: knifed at close quarters
           }
           u.yaw = lerpAngle(u.yaw, Math.atan2(-(tx - u.x), -(tz - u.z)), Math.min(1, dt * 12));
           pushOutCovers(u);
@@ -2971,10 +2973,12 @@
     if (!LEVEL.boss.sniper || !G.bossSpawned || G.waveIdx < LEVEL.waves.length) return;
     const left = G.enemies.filter((e) => e.def.sniper).length + G.spawnQueue.filter((t) => t === "sniper").length;
     if (left <= 0) return;
-    G.escortT = (G.escortT === undefined ? 4 : G.escortT) - dt;
+    G.escortT = (G.escortT === undefined ? 8 : G.escortT) - dt;
     if (G.escortT > 0) return;
-    G.escortT = rnd(4, 6.5);
-    const n = 3 + ((Math.random() * 3) | 0), cx = rnd(-FIELD_X + 15, FIELD_X - 15);
+    G.escortT = rnd(10, 14);
+    const runners = G.enemies.filter((e) => e.type === "runner").length;
+    if (runners >= 4) return; // a trickle, not a flood: never more than a handful charging at once
+    const n = Math.min(4 - runners, 1 + ((Math.random() * 2) | 0)), cx = rnd(-FIELD_X + 15, FIELD_X - 15);
     for (let k = 0; k < n; k++) spawnEnemy("runner", clamp(cx + rnd(-14, 14), -FIELD_X + 3, FIELD_X - 3), rnd(SPAWN_Z[1], SPAWN_Z[0]) + 40);
   }
 
@@ -3528,9 +3532,15 @@
         setOrder(ks[(ks.indexOf(G.order) + 1) % ks.length]);
       }
     } else if (!$("overlay").classList.contains("hidden")) {
-      if (!$("statsScreen").classList.contains("hidden")) { if (edge(0) || edge(1)) showStats(false); }
-      else if (edge(0) || edge(9)) $("go").click();
-      else if (edge(3)) showStats(true);
+      if (edge(12)) menuMove(-1);
+      if (edge(13)) menuMove(1);
+      const ly = gp.axes[1] || 0;
+      if (Math.abs(ly) > 0.6 && !pad.stickNav) { pad.stickNav = true; menuMove(ly > 0 ? 1 : -1); }
+      if (Math.abs(ly) < 0.3) pad.stickNav = false;
+      if (pane === "levels" && (edge(14) || edge(15))) selectLevel((selLevel + (edge(15) ? 1 : LEVELS.length - 1)) % LEVELS.length);
+      if (edge(0)) menuActivate();
+      if (edge(1)) menuBack();
+      if (edge(9) && G.mode === "paused") resume();
     }
     pad.prev = now;
     mouse.fire = !!(mouse.mFire || mouse.kFire || pad.fire);
@@ -3538,9 +3548,9 @@
   }
   function padLook(dt) {
     if (!pad.active) return;
-    const k = viewZoom() > 1 ? 1 / (viewZoom() * 0.75) : 1;
+    const k = (viewZoom() > 1 ? 1 / (viewZoom() * 0.75) : 1) * SETTINGS.padSens;
     player.yaw -= pad.rx * 2.9 * dt * k;
-    player.pitch = clamp(player.pitch - pad.ry * 2.2 * dt * k, -1.15, 1.2);
+    player.pitch = clamp(player.pitch - pad.ry * 2.2 * dt * k * (SETTINGS.invertY ? -1 : 1), -1.15, 1.2);
   }
 
   // ------------------------------------------------------------------ player
@@ -3905,33 +3915,166 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     <path d="M14 62 Q34 62 50 82 Q66 62 86 62"/>
     <path d="M50 30 L50 116"/><path d="M40 108 L60 108"/></g>
     <path d="M50 2 L60 20 L50 34 L40 20 Z M14 4 L20 16 L8 16 Z M86 4 L92 16 L80 16 Z" fill="#ffd500"/></svg>`;
-  const LV_HINT = "Pick any level. Beaten levels carry the trident. Hover a level for details.";
-  function levelInfo(i) {
-    const L = LEVELS[i], done = PROG.done.includes(i);
-    return `${L.desc}\nYour kills here — best ${PROG.best[i] || 0} · total ${PROG.total[i] || 0}${done ? "   ·   BEATEN" : ""}`;
-  }
   function firstUnbeaten() {
     for (let i = 0; i < LEVELS.length; i++) if (!PROG.done.includes(i)) return i;
     return 0;
   }
+
+  // ---- front-end: menu list on the left, content pane on the right
+  let menuOpenT = 0;
+  let pane = "brief", menuCtx = "menu", menuItems = [], menuFocus = -1, selLevel = 0;
+  const brief = { kicker: "", title: "", text: "" };
+  const PANES = { brief: "pBrief", levels: "pLevels", stats: "pStats", controls: "pControls" };
+
+  function menuItemsFor(ctx) {
+    const lv = (label) => ({ label, pane: "levels" });
+    const common = [{ label: "Service Record", pane: "stats" }, { label: "Controls & Settings", pane: "controls" }];
+    if (ctx === "paused") return [{ label: "Resume", primary: true, act: resume }, { label: "Restart Mission", act: () => begin(G.levelIdx) }, ...common, { label: "Quit to Main Menu", act: quitToMenu }];
+    if (ctx === "won") return [{ label: "Next Mission", primary: true, act: () => begin(G.nextLevel) }, { label: "Replay Mission", act: () => begin(G.levelIdx) }, lv("Select Mission"), ...common, { label: "Main Menu", act: () => openMenu("menu") }];
+    if (ctx === "lost") return [{ label: "Try Again", primary: true, act: () => begin(G.levelIdx) }, lv("Select Mission"), ...common, { label: "Main Menu", act: () => openMenu("menu") }];
+    return [{ label: PROG.done.length ? "Continue Campaign" : "Start Campaign", primary: true, act: () => begin(G.nextLevel) }, lv("Select Mission"), ...common];
+  }
+
+  function renderMenuList() {
+    const list = $("mList");
+    list.innerHTML = "";
+    menuItems.forEach((it, i) => {
+      const b = document.createElement("button");
+      b.className = "mi" + (it.primary ? " primary" : "") + (it.pane && it.pane === pane ? " on" : "") + (i === menuFocus ? " focus" : "");
+      b.textContent = it.label;
+      b.addEventListener("mouseenter", () => { menuFocus = i; markFocus(); });
+      b.addEventListener("click", () => { menuFocus = i; menuActivate(); });
+      list.appendChild(b);
+    });
+  }
+  function markFocus() {
+    [...$("mList").children].forEach((b, i) => b.classList.toggle("focus", i === menuFocus));
+  }
+  function menuMove(d) {
+    menuFocus = (Math.max(0, menuFocus) + d + menuItems.length) % menuItems.length;
+    markFocus();
+    play("reinf", 0.12, 0.05, 1.6);
+  }
+  function menuActivate() {
+    const it = menuItems[Math.max(0, menuFocus)];
+    if (!it) return;
+    if (!SND.fire) loadAudio();
+    if (it.pane) {
+      if (pane === "levels" && it.pane === "levels") return startSelected();
+      return showPane(it.pane);
+    }
+    it.act();
+  }
+  function menuBack() {
+    if (pane !== "brief") showPane("brief");
+    else if (G.mode === "paused" && performance.now() - menuOpenT > 400) resume();
+  }
+
+  function showPane(name) {
+    pane = name;
+    for (const [k, id] of Object.entries(PANES)) $(id).classList.toggle("show", k === name);
+    if (name === "levels") buildLevelSelect();
+    if (name === "stats") { saveStats(); $("statsGrid").innerHTML = statsHtml(); }
+    if (name === "controls") syncSettingsUi();
+    if (name === "brief") renderBrief();
+    renderMenuList();
+  }
+  function showStats(on) { // kept for callers: opens / closes the service record
+    if (on) showPane("stats");
+    else if (pane === "stats") showPane("brief");
+  }
+
+  function renderBrief() {
+    $("brKicker").textContent = brief.kicker;
+    $("brTitle").innerHTML = "";
+    $("brTitle").append(brief.title);
+    if (brief.trident) $("brTitle").insertAdjacentHTML("beforeend", TRIDENT_SVG);
+    $("brText").textContent = brief.text;
+  }
+
+  function levelMeta(i) {
+    return `<span>Best <b>${PROG.best[i] || 0}</b> kills</span><span>Total <b>${PROG.total[i] || 0}</b></span><span>${PROG.done.includes(i) ? "<b>✓ Beaten</b>" : "Not beaten"}</span>`;
+  }
+  function showLevelDetail(i) {
+    const L = LEVELS[i];
+    $("lvName").textContent = L.name;
+    $("lvDesc").textContent = L.desc;
+    $("lvMeta").innerHTML = levelMeta(i);
+  }
+  function selectLevel(i) {
+    selLevel = i;
+    [...$("levels").children].forEach((c, k) => c.classList.toggle("sel", k === i));
+    showLevelDetail(i);
+  }
+  function startSelected() {
+    if (!SND.fire) loadAudio();
+    G.nextLevel = selLevel;
+    begin(selLevel);
+  }
   function buildLevelSelect() {
     const grid = $("levels");
     grid.innerHTML = "";
-    $("lvDesc").textContent = LV_HINT;
+    selLevel = clamp(G.nextLevel || 0, 0, LEVELS.length - 1);
     LEVELS.forEach((L, i) => {
-      const done = PROG.done.includes(i);
       const d = document.createElement("div");
-      d.className = `lv lv-${L.theme}` + (done ? " done" : "") + (i === G.nextLevel ? " cur" : "");
-      d.innerHTML = `<span>${L.short}</span>` + (done ? TRIDENT_SVG : "");
-      d.addEventListener("mouseenter", () => ($("lvDesc").textContent = levelInfo(i)));
-      d.addEventListener("mouseleave", () => ($("lvDesc").textContent = LV_HINT));
-      d.addEventListener("click", () => {
-        if (!SND.fire) loadAudio();
-        G.nextLevel = i;
-        begin(i);
-      });
+      d.className = `lv lv-${L.theme}` + (i === selLevel ? " sel" : "");
+      d.innerHTML = `<span class="num">MISSION ${String(i + 1).padStart(2, "0")}</span><span class="nm">${L.short}</span>` + (PROG.done.includes(i) ? TRIDENT_SVG : "");
+      d.addEventListener("mouseenter", () => showLevelDetail(i));
+      d.addEventListener("mouseleave", () => showLevelDetail(selLevel));
+      d.addEventListener("click", () => selectLevel(i));
+      d.addEventListener("dblclick", () => { selectLevel(i); startSelected(); });
       grid.appendChild(d);
     });
+    showLevelDetail(selLevel);
+  }
+  $("lvGo").addEventListener("click", startSelected);
+  document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => showPane("brief")));
+
+  // ---- settings UI
+  function syncSettingsUi() {
+    $("setSens").value = SETTINGS.sens;
+    $("setSensV").textContent = SETTINGS.sens.toFixed(2) + "×";
+    $("setPad").value = SETTINGS.padSens;
+    $("setPadV").textContent = SETTINGS.padSens.toFixed(2) + "×";
+    for (const sp of $("setInv").children) sp.classList.toggle("on", (sp.dataset.v === "1") === SETTINGS.invertY);
+  }
+  $("setSens").addEventListener("input", (e) => { SETTINGS.sens = +e.target.value; saveSettings(); syncSettingsUi(); });
+  $("setPad").addEventListener("input", (e) => { SETTINGS.padSens = +e.target.value; saveSettings(); syncSettingsUi(); });
+  $("setInv").addEventListener("click", () => { SETTINGS.invertY = !SETTINGS.invertY; saveSettings(); syncSettingsUi(); });
+
+  function menuFoot() {
+    $("mFoot").innerHTML = pad.active
+      ? "<b>A</b> select &nbsp; <b>B</b> back &nbsp; <b>D-pad</b> navigate"
+      : "<b>Click</b> select &nbsp; <b>Esc</b> back" + (G.mode === "paused" ? "<br><b>Enter</b> resume" : "");
+  }
+
+  // ctx: menu | paused | won | lost; info: { head, kicker, title, text, trident }
+  function openMenu(ctx, info = {}) {
+    if (ctx === "menu") {
+      G.mode = "menu";
+      victoryTune(false);
+      const i = (G.nextLevel = PROG.done.length >= LEVELS.length ? clamp(G.nextLevel || 0, 0, LEVELS.length - 1) : firstUnbeaten());
+      const L = LEVELS[i];
+      info = { head: "Main menu", kicker: PROG.done.length ? "Next mission" : "First mission", title: L.name, text: `${L.desc}\n\nYour kills here — best ${PROG.best[i] || 0} · total ${PROG.total[i] || 0}`, trident: PROG.done.includes(i) };
+    }
+    menuCtx = ctx;
+    menuOpenT = performance.now();
+    brief.kicker = info.kicker || "";
+    brief.title = info.title || "";
+    brief.text = info.text || "";
+    brief.trident = !!info.trident;
+    $("mHead").textContent = info.head || "";
+    menuItems = menuItemsFor(ctx);
+    menuFocus = 0;
+    menuFoot();
+    $("overlay").classList.remove("hidden");
+    $("hud").classList.add("hidden");
+    showPane("brief");
+  }
+  function quitToMenu() {
+    clearJavelin();
+    saveStats();
+    openMenu("menu");
   }
 
   // ---- stats screen
@@ -3939,22 +4082,13 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   function statsHtml() {
     const S = STATS, W = S.weapon, w = (k) => W[k] || 0;
     const acc = S.shots ? Math.round((S.hits / S.shots) * 100) + "%" : "—";
-    const sec = (title, rows) => `<div class="st-sec"><h3>${title}</h3>${rows.map(([k, v]) => `<div class="st-row"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
+    const sec = (title, rows) => `<div class="st-sec card"><h3>${title}</h3>${rows.map(([k, v]) => `<div class="st-row"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
     const lv = LEVELS.map((L, i) => [`${L.short}${PROG.done.includes(i) ? " ✔" : ""}`, `best ${PROG.best[i] || 0} · total ${PROG.total[i] || 0}`]);
     return sec("Combat", [["Enemies killed (you)", S.kills], ["Soldiers killed", S.soldiers], ["Tanks destroyed", S.tanks], ["Bosses defeated", S.bosses], ["Enemy drones shot down", S.dronesDown], ["Headshots", S.headshots], ["Shots fired", S.shots], ["Hits", S.hits], ["Accuracy", acc]]) +
       sec("Kills by weapon", [["Assault rifle", w("rifle")], ["Pistol", w("pistol")], ["Shovel", w("shovel")], ["Javelin", w("javelin")], ["Grenades", w("grenade")], ["Mines", w("mine")], ["APC 25mm", w("apc")], ["Tank cannon", w("cannon")], ["Tank MG", w("tankmg")], ["Run over", w("runover")], ["FPV drone", w("fpv")], ["Bomber drone", w("bomber")]]) +
       sec("Campaign", [["Levels beaten", `${PROG.done.length} / ${LEVELS.length}`], ["Levels won (total)", S.levelsWon], ["Levels played", S.levelsPlayed], ["Waves cleared", S.wavesCleared], ["Enemies breached the line", S.breached], ["Deaths", S.deaths], ["Squad losses", S.squadLost], ["Kills by your squad", S.squadKills], ["Grenades thrown", S.grenades], ["Mines placed", S.minesPlaced], ["Time in combat", fmtTime(S.time)]]) +
       sec("Your kills per level", lv);
   }
-  function showStats(on) {
-    if (on) {
-      saveStats();
-      $("statsGrid").innerHTML = statsHtml();
-    }
-    $("statsScreen").classList.toggle("hidden", !on);
-  }
-  $("statsBtn").addEventListener("click", () => showStats(true));
-  $("statsBack").addEventListener("click", () => showStats(false));
   $("statsReset").addEventListener("click", () => {
     if (!confirm("Reset all stats and level progress? This cannot be undone.")) return;
     STATS = newStats();
@@ -3962,7 +4096,6 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     saveStats();
     saveProg();
     $("statsGrid").innerHTML = statsHtml();
-    buildLevelSelect();
   });
 
   // victory music (only on the campaign victory screen)
@@ -3979,18 +4112,6 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     } else if (victoryMusic) victoryMusic.pause();
   }
 
-  function showOverlay(title, sub, text, btn) {
-    $("lvWrap").classList.toggle("hidden", G.mode === "paused");
-    if (G.mode !== "paused") buildLevelSelect();
-    $("overlay").querySelector("h1").textContent = title;
-    $("ovSub").textContent = sub;
-    $("ovText").textContent = text;
-    $("go").textContent = btn;
-    $("overlay").querySelector("table").classList.toggle("hidden", G.mode === "won" || G.mode === "lost");
-    $("overlay").classList.remove("hidden");
-    $("hud").classList.add("hidden");
-  }
-
   function endGame(won, reason) {
     if (G.mode !== "playing") return;
     G.mode = won ? "won" : "lost";
@@ -3999,7 +4120,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     const i = G.levelIdx;
     PROG.total[i] = (PROG.total[i] || 0) + G.kills;
     PROG.best[i] = Math.max(PROG.best[i] || 0, G.kills);
-    const stats = `Your kills: ${G.kills}   Squad kills: ${G.squadKills}   Squad survivors: ${G.friends.length}   Line: ${Math.ceil(G.line)}/${LEVEL.lineHp}.`;
+    const stats = `Your kills: ${G.kills}  ·  Squad kills: ${G.squadKills}  ·  Squad survivors: ${G.friends.length}  ·  Line: ${Math.ceil(G.line)} / ${LEVEL.lineHp}`;
     if (won) {
       STATS.levelsWon++;
       if (!PROG.done.includes(i)) PROG.done.push(i);
@@ -4012,25 +4133,24 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       if (firstVictory) { // every level beaten: the victory screen, with music
         play("win", 0.7);
         setTimeout(() => {
-          showOverlay("VICTORY", "Every line held. Glory to the defenders.", `${stats}  All ${LEVELS.length} levels beaten. Career: ${STATS.kills} kills · ${STATS.tanks} tanks · ${STATS.wavesCleared} waves cleared. Every level now carries the trident.`, "PLAY AGAIN");
+          openMenu("won", { head: "Campaign complete", kicker: "Every line held · Glory to the defenders", title: "Victory", trident: true, text: `${stats}\n\nAll ${LEVELS.length} missions beaten. Career: ${STATS.kills} kills · ${STATS.tanks} tanks · ${STATS.wavesCleared} waves cleared. Every mission now carries the trident.` });
           victoryTune(true);
         }, 1800);
       } else {
         play("clear", 0.7);
-        setTimeout(() => showOverlay("LEVEL CLEARED", "The line holds.", `${stats} Next: ${next.name}.`, "NEXT LEVEL"), 1800);
+        setTimeout(() => openMenu("won", { head: "Mission complete", kicker: `${LEVEL.name} · The line holds`, title: "Mission Cleared", trident: true, text: `${stats}\n\nNext mission: ${next.name}` }), 1800);
       }
     } else {
       saveProg();
       saveStats();
       G.nextLevel = G.levelIdx;
       play("empty", 0.7);
-      setTimeout(() => showOverlay("FALL BACK!", "Mission failed", `${reason} ${stats}`, "TRY AGAIN"), 1500);
+      setTimeout(() => openMenu("lost", { head: "Mission failed", kicker: LEVEL.name, title: "Fall Back!", text: `${reason}\n\n${stats}` }), 1500);
     }
   }
 
   function begin(idx = 0) {
     victoryTune(false);
-    showStats(false);
     setVision(0);
     STATS.levelsPlayed++;
     G.levelIdx = idx;
@@ -4062,7 +4182,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     G.mode = "paused";
     clearMouse();
     for (const k in keys) keys[k] = false;
-    showOverlay("PAUSED", LEVEL.name, "Take a breath, commander.", "RESUME");
+    openMenu("paused", { head: "Paused", kicker: `Wave ${Math.max(1, G.waveIdx + 1)} · ${G.kills} kills`, title: LEVEL.name, text: LEVEL.desc });
   }
   function resume() {
     G.mode = "playing";
@@ -4072,20 +4192,15 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   }
 
   // ------------------------------------------------------------------- input
-  $("go").addEventListener("click", () => {
-    if (!SND.fire) loadAudio();
-    if (G.mode === "paused") resume();
-    else begin(G.nextLevel);
-  });
   document.addEventListener("pointerlockchange", () => {
     locked = document.pointerLockElement === canvas;
     if (!locked && G.mode === "playing" && !params.has("auto")) pause();
   });
   document.addEventListener("mousemove", (e) => {
     if (!locked || G.mode !== "playing") return;
-    const s = 0.0022 / (viewZoom() > 1 ? viewZoom() * 0.75 : 1);
+    const s = (0.0022 * SETTINGS.sens) / (viewZoom() > 1 ? viewZoom() * 0.75 : 1);
     player.yaw -= e.movementX * s;
-    player.pitch = clamp(player.pitch - e.movementY * s, -1.15, 1.2);
+    player.pitch = clamp(player.pitch - e.movementY * s * (SETTINGS.invertY ? -1 : 1), -1.15, 1.2);
   });
   canvas.addEventListener("mousedown", (e) => {
     if (G.mode !== "playing") return;
@@ -4121,8 +4236,11 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       if (e.code === "KeyF") togglePilot();
       if (e.code === "KeyP") pause();
       if (e.code === "Space" && !G.piloting && !G.inVeh) mouse.kFire = true;
-    } else if ((e.code === "Enter" || e.code === "Space") && G.mode !== "menu") {
-      if (G.mode === "paused") $("go").click();
+    } else if (!$("overlay").classList.contains("hidden")) {
+      if (e.code === "Escape" || e.code === "Backspace") menuBack();
+      else if (e.code === "ArrowDown" || e.code === "KeyS") menuMove(1);
+      else if (e.code === "ArrowUp" || e.code === "KeyW") menuMove(-1);
+      else if (e.code === "Enter") G.mode === "paused" && pane === "brief" ? resume() : menuActivate();
     }
   });
   window.addEventListener("keyup", (e) => {
@@ -4250,8 +4368,8 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   camera.position.set(0, 3, 30);
   requestAnimationFrame(frame);
   $("loading").classList.add("hidden");
-  $("ovSub").textContent = LEVELS[startIdx].name;
-  buildLevelSelect();
+  openMenu("menu");
+  if (params.has("level")) G.nextLevel = startIdx;
   if (params.has("auto")) {
     loadAudio();
     begin(startIdx);

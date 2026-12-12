@@ -60,20 +60,6 @@
   #prompt:empty { display: none; }
   #reload { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); font-size: 26px; color: #fde68a; opacity: 0; }
 
-  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
-    background: radial-gradient(ellipse at center, rgba(5,12,30,.55), rgba(0,0,0,.88)); text-align: center; z-index: 5; overflow-y: auto; padding: 16px 0; justify-content: flex-start; }
-  #overlay > :first-child { margin-top: auto; }
-  #overlay > :last-child { margin-bottom: auto; }
-  @media (max-height: 760px) { #overlay h1 { font-size: 64px; } #overlay table { margin: 4px 0 10px; } #overlay p { margin: 2px 0; } }
-  #overlay h1 small { display: block; font-size: 0.34em; letter-spacing: 10px; margin-top: 4px; color: #fff; text-shadow: 0 2px 0 #1c4fa0, 0 0 16px rgba(0,0,0,.8); }
-  #overlay h1 { font-size: 92px; margin: 0; letter-spacing: 2px; color: #ffe14d; text-shadow: 0 4px 0 #1c4fa0, 0 0 30px rgba(0,0,0,.8); }
-  #overlay h2 { font-size: 36px; margin: 4px 0 18px; font-weight: normal; }
-  #overlay td[colspan] { max-width: 680px; line-height: 1.9; }
-  #overlay p { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 17px; max-width: 640px; line-height: 1.5; margin: 6px 0; color: #dbe4f3; }
-  #overlay table { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 16px; color: #dbe4f3; text-align: left; margin: 10px 0 22px; border-spacing: 18px 4px; }
-  #overlay td b { color: #fff; background: rgba(255,255,255,.14); border-radius: 4px; padding: 1px 8px; font-weight: 600; }
-  #go { font-family: Impact, sans-serif; font-size: 34px; padding: 10px 46px; background: #ffe14d; color: #12234a; border: 0; border-radius: 6px; cursor: pointer; letter-spacing: 1px; user-select: none; }
-  #go:hover { background: #fff08a; }
   /* digital camera views (APC gunner sight, bomber drone) */
   #cam { position: absolute; inset: 0; pointer-events: none; font-family: Consolas, "Lucida Console", "Courier New", monospace;
     color: #f2f5f2; font-size: 15px; letter-spacing: 1px; text-shadow: 0 0 2px rgba(0,0,0,.9); }
@@ -94,32 +80,95 @@
   #hud.camview .panel:not(#tc), #hud.camview #prompt { display: none; }
   #hud.camview #tc { top: 34px; width: 300px; }
 
-  /* level select */
-  #levels { display: grid; grid-template-columns: repeat(4, 150px); gap: 14px; margin: 4px 0 8px; }
-  .lv { height: 104px; border-radius: 8px; border: 3px solid rgba(255,255,255,.75); display: flex; align-items: flex-end; justify-content: center;
-    padding-bottom: 10px; font-size: 24px; letter-spacing: 1px; cursor: pointer; color: #fff; text-shadow: 0 2px 0 #000, 0 0 8px rgba(0,0,0,.8);
-    transition: transform .12s, border-color .12s; position: relative; overflow: hidden; }
-  .lv:hover { transform: translateY(-3px); border-color: #ffe14d; }
-  .lv.cur { border-color: #ffe14d; }
-  .lv .tryzub { position: absolute; right: 7px; top: 6px; width: 24px; height: 30px; filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 3px rgba(0,0,0,.7)); }
-  .lv-field { background: linear-gradient(#7fb0e0 0 45%, #5d8b3b 45%); }
-  .lv-mud { background: linear-gradient(#8a9298 0 45%, #5a4733 45%); }
-  .lv-night { background: linear-gradient(#0a1428 0 45%, #1d3318 45%); }
-  .lv-snow { background: linear-gradient(#9fb4c8 0 45%, #e4ecf1 45%); }
-  #lvDesc { white-space: pre-line; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 15px; color: #dbe4f3; min-height: 66px; max-width: 640px; margin: 0 0 14px; line-height: 1.45; }
-  #lvWrap.hidden { display: none; }
+  /* ---------------- front-end menus ---------------- */
+  #overlay { position: fixed; inset: 0; z-index: 5; display: flex; color: #e9ecef;
+    font-family: Bahnschrift, "DIN Alternate", "Arial Narrow", "Segoe UI", sans-serif; font-weight: 400;
+    background: linear-gradient(90deg, rgba(6,8,10,.94) 0, rgba(6,8,10,.86) 420px, rgba(6,8,10,.45) 62%, rgba(6,8,10,.7) 100%); }
+  #overlay::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 70% 50%, transparent 40%, rgba(0,0,0,.55) 100%), repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px); }
+  #mSide { position: relative; z-index: 1; width: 400px; flex: none; padding: 56px 0 34px 56px; display: flex; flex-direction: column; }
+  .brand h1 { margin: 0; font-family: Impact, Bahnschrift, sans-serif; font-weight: normal; font-size: 64px; letter-spacing: 6px; line-height: .95; color: #f2f2f2; }
+  .brand .tag { margin-top: 8px; font-size: 15px; letter-spacing: 9px; color: #c9a227; display: flex; align-items: center; gap: 12px; }
+  .brand .tag::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(201,162,39,.7), transparent); margin-right: 40px; }
+  #mHead { margin: 44px 0 10px; font-size: 13px; letter-spacing: 4px; color: #8a929a; text-transform: uppercase; min-height: 16px; }
+  #mList { display: flex; flex-direction: column; gap: 2px; }
+  .mi { all: unset; position: relative; cursor: pointer; white-space: nowrap; padding: 11px 18px 11px 22px; margin-right: 40px; font-size: 21px; letter-spacing: 3px; text-transform: uppercase; color: #b9c0c7;
+    transition: color .12s, background .12s, padding .12s; }
+  .mi::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; background: #c9a227; transform: scaleY(0); transition: transform .12s; }
+  .mi:hover, .mi.focus { color: #fff; background: linear-gradient(90deg, rgba(201,162,39,.2), rgba(201,162,39,0)); padding-left: 28px; }
+  .mi:hover::before, .mi.focus::before, .mi.on::before { transform: scaleY(1); }
+  .mi.on { color: #fff; }
+  .mi.primary { color: #fff; font-size: 24px; }
+  #mFoot { margin-top: auto; font-size: 12px; letter-spacing: 2px; color: #6b737b; text-transform: uppercase; line-height: 1.9; }
+  #mFoot b { color: #c9ccd0; font-weight: 400; border: 1px solid #4b5259; border-radius: 3px; padding: 0 6px; margin-right: 4px; }
 
-  #ovBtns { display: flex; gap: 14px; align-items: center; }
-  .sec { font-family: Impact, sans-serif; font-size: 26px; padding: 8px 28px; background: rgba(255,255,255,.12); color: #fff; border: 2px solid rgba(255,255,255,.7); border-radius: 6px; cursor: pointer; letter-spacing: 1px; }
-  .sec:hover { background: rgba(255,255,255,.25); }
-  #statsScreen { position: fixed; inset: 0; z-index: 7; background: rgba(4,8,18,.96); overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 26px 16px; }
-  #statsScreen.hidden { display: none; }
-  #statsScreen h2 { font-size: 46px; margin: 0 0 14px; color: #ffe14d; letter-spacing: 2px; text-shadow: 0 3px 0 #1c4fa0; }
-  #statsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px 26px; width: min(1180px, 100%); margin-bottom: 18px; }
-  .st-sec h3 { font-size: 22px; margin: 0 0 6px; color: #fff; border-bottom: 2px solid rgba(255,255,255,.3); padding-bottom: 3px; letter-spacing: 1px; font-weight: normal; }
-  .st-row { display: flex; justify-content: space-between; gap: 12px; font-family: Consolas, "Lucida Console", "Courier New", monospace; font-size: 15px; color: #cfd8e8; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
-  .st-row b { color: #fff; font-weight: 600; }
-  #statsBtns { display: flex; gap: 14px; }
+  #mPanel { position: relative; z-index: 1; flex: 1; min-width: 0; padding: 56px 56px 34px 30px; display: flex; flex-direction: column; overflow-y: auto; }
+  .pane { display: none; flex-direction: column; max-width: 1040px; width: 100%; }
+  .pane.show { display: flex; animation: paneIn .18s ease-out; }
+  @keyframes paneIn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+  .pane > h2 { margin: 0 0 4px; font-weight: 400; font-size: 34px; letter-spacing: 5px; text-transform: uppercase; color: #fff; }
+  .pane > .ph { font-size: 13px; letter-spacing: 3px; color: #c9a227; text-transform: uppercase; margin-bottom: 22px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  .card { background: rgba(14,17,20,.72); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(3px); }
+  .btn { all: unset; cursor: pointer; display: inline-block; padding: 11px 34px; font-size: 18px; letter-spacing: 4px; text-transform: uppercase; color: #111; background: #c9a227; transition: background .12s; }
+  .btn:hover { background: #e3bb3a; }
+  .btn.ghost { color: #d5d9dd; background: transparent; border: 1px solid rgba(255,255,255,.35); padding: 10px 26px; }
+  .btn.ghost:hover { background: rgba(255,255,255,.08); }
+
+  /* briefing */
+  #pBrief { margin-top: auto; margin-bottom: auto; max-width: 640px; align-self: flex-end; }
+  #pBrief .card { padding: 26px 30px; }
+  #brKicker { font-size: 13px; letter-spacing: 4px; color: #c9a227; text-transform: uppercase; }
+  #brTitle { font-size: 40px; letter-spacing: 3px; margin: 6px 0 12px; text-transform: uppercase; color: #fff; display: flex; align-items: center; gap: 14px; }
+  #brTitle .tryzub { width: 26px; height: 32px; }
+  #brText { font-family: "Segoe UI", -apple-system, Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #c6ccd2; white-space: pre-line; }
+
+  /* mission select */
+  #levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .lv { position: relative; height: 150px; cursor: pointer; overflow: hidden; border: 1px solid rgba(255,255,255,.14); display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 10px 12px; transition: border-color .12s, transform .12s; }
+  .lv::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.75)); }
+  .lv > * { position: relative; z-index: 1; }
+  .lv:hover { border-color: rgba(255,255,255,.55); transform: translateY(-2px); }
+  .lv.sel { border-color: #c9a227; box-shadow: 0 0 0 1px #c9a227, 0 0 22px rgba(201,162,39,.25); }
+  .lv .num { font-size: 12px; letter-spacing: 3px; color: #c9ccd0; }
+  .lv .nm { font-size: 22px; letter-spacing: 2px; text-transform: uppercase; color: #fff; }
+  .lv .tryzub { position: absolute; right: 9px; top: 8px; width: 22px; height: 28px; filter: drop-shadow(0 1px 2px #000); z-index: 2; }
+  .lv-field { background: linear-gradient(#7fb0e0 0 48%, #5d8b3b 48%); }
+  .lv-mud { background: linear-gradient(#8a9298 0 48%, #5a4733 48%); }
+  .lv-night { background: linear-gradient(#0a1428 0 48%, #1d3318 48%); }
+  .lv-snow { background: linear-gradient(#9fb4c8 0 48%, #e4ecf1 48%); }
+  /* fixed-size detail box: hovering never moves anything below it */
+  #lvDetail { margin-top: 16px; padding: 18px 22px; height: 168px; overflow: hidden; display: flex; flex-direction: column; }
+  #lvName { font-size: 22px; letter-spacing: 3px; text-transform: uppercase; color: #fff; }
+  #lvDesc { margin-top: 8px; font-family: "Segoe UI", -apple-system, Arial, sans-serif; font-size: 14.5px; line-height: 1.55; color: #c6ccd2; }
+  #lvMeta { margin-top: auto; display: flex; gap: 26px; font-size: 13px; letter-spacing: 2px; color: #8a929a; text-transform: uppercase; }
+  #lvMeta b { color: #fff; font-weight: 400; }
+  .rowBtns { display: flex; gap: 12px; margin-top: 18px; align-items: center; }
+
+  /* service record */
+  #statsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .st-sec { padding: 14px 18px; }
+  .st-sec h3 { font-size: 15px; margin: 0 0 8px; color: #c9a227; letter-spacing: 3px; font-weight: 400; text-transform: uppercase; }
+  .st-row { display: flex; justify-content: space-between; gap: 12px; font-family: "Segoe UI", -apple-system, Arial, sans-serif; font-size: 13.5px; color: #aeb5bc; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .st-row b { color: #fff; font-weight: 600; font-family: Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 1px; }
+
+  /* controls & settings */
+  #setBox { padding: 18px 22px; display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 16px; }
+  .set { display: grid; grid-template-columns: 290px 1fr 60px; align-items: center; gap: 16px; font-size: 16px; letter-spacing: 2px; text-transform: uppercase; color: #d5d9dd; }
+  .set output { text-align: right; color: #fff; font-family: Bahnschrift, sans-serif; }
+  .set input[type=range] { -webkit-appearance: none; appearance: none; height: 4px; background: rgba(255,255,255,.18); outline: none; cursor: pointer; }
+  .set input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; background: #c9a227; border: 0; }
+  .set input[type=range]::-moz-range-thumb { width: 16px; height: 16px; background: #c9a227; border: 0; border-radius: 0; }
+  .tog { all: unset; cursor: pointer; justify-self: start; display: inline-flex; gap: 0; border: 1px solid rgba(255,255,255,.3); }
+  .tog span { padding: 5px 16px; font-size: 14px; letter-spacing: 2px; color: #8a929a; }
+  .tog span.on { background: #c9a227; color: #111; }
+  #ctlGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .ctl { padding: 14px 18px; }
+  .ctl h3 { font-size: 15px; margin: 0 0 8px; color: #c9a227; letter-spacing: 3px; font-weight: 400; }
+  .kr { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-family: "Segoe UI", -apple-system, Arial, sans-serif; font-size: 13.5px; color: #aeb5bc; }
+  .kr kbd { font-family: Bahnschrift, sans-serif; font-size: 13px; color: #fff; letter-spacing: 1px; }
+  @media (max-width: 1100px) { #levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } #ctlGrid { grid-template-columns: 1fr; } #mSide { width: 330px; padding-left: 34px; } }
+  @media (max-height: 720px) { #mSide, #mPanel { padding-top: 28px; } .brand h1 { font-size: 48px; } #mHead { margin-top: 22px; } .mi { padding-top: 8px; padding-bottom: 8px; font-size: 19px; } }
   #nv.heat { background: radial-gradient(circle at 50% 50%, transparent 40%, rgba(0,0,0,.5) 66%, #000 86%); animation: none; }
 
   #loading { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; font-size: 34px; z-index: 9; }
@@ -209,28 +258,73 @@
 </div>
 
 <div id="overlay">
-  <h1>DEFENDER<small>HOLD THE LINE</small></h1>
-  <h2 id="ovSub">Level 1 — Field</h2>
-  <p id="ovText">Enemy waves are advancing on your position. Lead your squad, keep them from crossing the line behind you, and break their commander.</p>
-  <table>
-    <tr><td><b>W A S D</b> move</td><td><b>Shift</b> sprint</td><td><b>Mouse</b> aim</td></tr>
-    <tr><td><b>Click</b> fire</td><td><b>Right-click</b> aim</td><td><b>R</b> reload</td></tr>
-    <tr><td><b>1</b> rifle <b>2</b> pistol <b>3</b> shovel <b>4</b> javelin</td><td><b>Wheel</b> cycle weapon</td><td><b>V</b> shovel strike</td></tr>
-    <tr><td><b>G</b> grenade</td><td><b>T</b> place mine</td><td><b>E</b> crate / vehicle</td></tr>
-    <tr><td><b>Z</b> <b>X</b> <b>C</b> squad orders</td><td><b>Q</b> strike drone</td><td><b>F</b> bomber drone</td></tr>
-    <tr><td><b>N</b> start wave early</td><td><b>H</b> view · <b>B</b> vision mode</td><td><b>P</b> / <b>Esc</b> pause</td></tr>
-    <tr><td colspan="3">🎮 Xbox: <b>LS</b> move · <b>RS</b> aim · <b>RT</b> fire · <b>LT</b> aim · <b>A</b> use · <b>B</b> shovel · <b>X</b> reload · <b>Y</b> swap weapon · <b>LB</b> mine · <b>RB</b> grenade · <b>D-pad</b> ↑ strike drone ↓ start wave ← squad order → vision mode · <b>Back</b> bomber · <b>Start</b> pause</td></tr>
-  </table>
-  <div id="lvWrap">
-    <div id="levels"></div>
-    <div id="lvDesc">Pick a level. Clear a level to unlock the next one.</div>
+  <div id="mSide">
+    <div class="brand"><h1>DEFENDER</h1><div class="tag">HOLD THE LINE</div></div>
+    <div id="mHead"></div>
+    <div id="mList"></div>
+    <div id="mFoot"></div>
   </div>
-  <div id="ovBtns"><button id="go">START</button><button id="statsBtn" class="sec">STATS</button></div>
-</div>
-<div id="statsScreen" class="hidden">
-  <h2>SERVICE RECORD</h2>
-  <div id="statsGrid"></div>
-  <div id="statsBtns"><button id="statsBack" class="sec">BACK</button><button id="statsReset" class="sec">RESET</button></div>
+  <div id="mPanel">
+    <section class="pane" id="pBrief">
+      <div class="card">
+        <div id="brKicker"></div>
+        <div id="brTitle"></div>
+        <div id="brText"></div>
+      </div>
+    </section>
+    <section class="pane" id="pLevels">
+      <h2>Select Mission</h2><div class="ph">Every mission is open · beaten missions carry the trident</div>
+      <div id="levels"></div>
+      <div id="lvDetail" class="card"><div id="lvName"></div><div id="lvDesc"></div><div id="lvMeta"></div></div>
+      <div class="rowBtns"><button class="btn" id="lvGo">Deploy</button><button class="btn ghost" data-back>Back</button></div>
+    </section>
+    <section class="pane" id="pStats">
+      <h2>Service Record</h2><div class="ph">Lifetime totals · saved on this device</div>
+      <div id="statsGrid"></div>
+      <div class="rowBtns"><button class="btn ghost" data-back>Back</button><button class="btn ghost" id="statsReset">Reset record</button></div>
+    </section>
+    <section class="pane" id="pControls">
+      <h2>Controls &amp; Settings</h2><div class="ph">Saved on this device</div>
+      <div id="setBox" class="card">
+        <label class="set">Mouse sensitivity <input type="range" id="setSens" min="0.2" max="3" step="0.05" /><output id="setSensV"></output></label>
+        <label class="set">Controller look speed <input type="range" id="setPad" min="0.3" max="2.5" step="0.05" /><output id="setPadV"></output></label>
+        <div class="set">Invert Y axis <button class="tog" id="setInv"><span data-v="0">Off</span><span data-v="1">On</span></button><span></span></div>
+      </div>
+      <div id="ctlGrid">
+        <div class="ctl card"><h3>KEYBOARD &amp; MOUSE</h3>
+          <div class="kr"><span>Move · sprint</span><kbd>W A S D · Shift</kbd></div>
+          <div class="kr"><span>Aim · fire</span><kbd>Mouse · Left click</kbd></div>
+          <div class="kr"><span>Aim down sights / javelin sight</span><kbd>Right click</kbd></div>
+          <div class="kr"><span>Rifle · pistol · shovel · javelin</span><kbd>1 · 2 · 3 · 4</kbd></div>
+          <div class="kr"><span>Cycle weapon</span><kbd>Mouse wheel</kbd></div>
+          <div class="kr"><span>Reload · shovel strike</span><kbd>R · V</kbd></div>
+          <div class="kr"><span>Grenade · place mine</span><kbd>G · T</kbd></div>
+          <div class="kr"><span>Resupply at crate · enter vehicle</span><kbd>E</kbd></div>
+          <div class="kr"><span>Squad: advance · hold · fall back</span><kbd>Z · X · C</kbd></div>
+          <div class="kr"><span>Strike drone · bomber drone</span><kbd>Q · F</kbd></div>
+          <div class="kr"><span>Start next wave early</span><kbd>N</kbd></div>
+          <div class="kr"><span>Camera view · vision mode (night)</span><kbd>H · B</kbd></div>
+          <div class="kr"><span>Pause</span><kbd>P · Esc</kbd></div>
+        </div>
+        <div class="ctl card"><h3>CONTROLLER</h3>
+          <div class="kr"><span>Move · look</span><kbd>LS · RS</kbd></div>
+          <div class="kr"><span>Sprint</span><kbd>LS click</kbd></div>
+          <div class="kr"><span>Aim · fire</span><kbd>LT · RT</kbd></div>
+          <div class="kr"><span>Use / resupply / vehicle</span><kbd>A</kbd></div>
+          <div class="kr"><span>Shovel strike</span><kbd>B</kbd></div>
+          <div class="kr"><span>Reload</span><kbd>X</kbd></div>
+          <div class="kr"><span>Swap weapon</span><kbd>Y</kbd></div>
+          <div class="kr"><span>Place mine · grenade</span><kbd>LB · RB</kbd></div>
+          <div class="kr"><span>Strike drone · start wave</span><kbd>D-pad ↑ · ↓</kbd></div>
+          <div class="kr"><span>Squad order · vision mode</span><kbd>D-pad ← · →</kbd></div>
+          <div class="kr"><span>Bomber drone</span><kbd>Back</kbd></div>
+          <div class="kr"><span>Camera view</span><kbd>RS click</kbd></div>
+          <div class="kr"><span>Pause</span><kbd>Start</kbd></div>
+        </div>
+      </div>
+      <div class="rowBtns"><button class="btn ghost" data-back>Back</button></div>
+    </section>
+  </div>
 </div>
 <div id="loading">Loading…</div>
 

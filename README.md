@@ -6,6 +6,8 @@ A 3D squad-defence game (Three.js) — lead your soldiers, mine the approaches, 
 
 ## Controls
 WASD move · Shift sprint · Mouse aim/fire · RMB aim · R reload · 1/2/3/4 rifle/pistol/shovel/javelin (aim with RMB, hold the laser on a target until it locks, fire; 1 missile, refill at a crate) · V shovel · G grenade · T mine · E crate/vehicle · RMB in the APC = gunner sight · Z/X/C squad orders · Q strike drone · F bomber · N start wave early · B vision: normal / night vision / thermal (night level) · H view · P pause.
+Mouse sensitivity, controller look speed and invert Y are under Controls & Settings in the menu (saved in the browser).
+
 Xbox: LS move, RS aim, RT fire, LT aim, A use, B shovel, X reload, Y swap, LB mine, RB grenade, D-pad ↑ strike / ↓ start wave / ← orders, Back bomber, D-pad → vision mode, Start pause.
 
 ## Run locally
