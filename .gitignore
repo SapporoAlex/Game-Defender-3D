@@ -1,1 +1,4 @@
 .DS_Store
+
+# rendered promo videos (large binaries)
+promo/*.mp4

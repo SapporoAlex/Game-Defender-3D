@@ -4023,6 +4023,36 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     return 0;
   }
 
+  // ---- installable app: service worker + the browser's install prompt (shown as a main-menu item)
+  let installPrompt = null;
+  function refreshMainMenu() {
+    if (menuCtx === "menu" && !$("overlay").classList.contains("hidden")) {
+      menuItems = menuItemsFor("menu");
+      menuFocus = Math.min(menuFocus, menuItems.length - 1);
+      renderMenuList();
+    }
+  }
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    refreshMainMenu();
+  });
+  window.addEventListener("appinstalled", () => {
+    installPrompt = null;
+    refreshMainMenu();
+  });
+  async function installGame() {
+    if (!installPrompt) return;
+    const p = installPrompt;
+    installPrompt = null;
+    p.prompt();
+    try { await p.userChoice; } catch (e) {}
+    refreshMainMenu();
+  }
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+
   // ---- front-end: menu list on the left, content pane on the right
   let menuOpenT = 0;
   let pane = "brief", menuCtx = "menu", menuItems = [], menuFocus = -1, selLevel = 0;
@@ -4035,7 +4065,8 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     if (ctx === "paused") return [{ label: "Resume", primary: true, act: resume }, { label: "Restart Mission", act: () => begin(G.levelIdx) }, ...common, { label: "Quit to Main Menu", act: quitToMenu }];
     if (ctx === "won") return [{ label: "Next Mission", primary: true, act: () => begin(G.nextLevel) }, { label: "Replay Mission", act: () => begin(G.levelIdx) }, lv("Select Mission"), ...common, { label: "Main Menu", act: () => openMenu("menu") }];
     if (ctx === "lost") return [{ label: "Try Again", primary: true, act: () => begin(G.levelIdx) }, lv("Select Mission"), ...common, { label: "Main Menu", act: () => openMenu("menu") }];
-    return [{ label: PROG.done.length ? "Continue Campaign" : "Start Campaign", primary: true, act: () => begin(G.nextLevel) }, lv("Select Mission"), ...common];
+    const install = installPrompt ? [{ label: "Install Game", act: installGame }] : [];
+    return [{ label: PROG.done.length ? "Continue Campaign" : "Start Campaign", primary: true, act: () => begin(G.nextLevel) }, lv("Select Mission"), ...common, ...install];
   }
 
   function renderMenuList() {
@@ -4169,6 +4200,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     brief.text = info.text || "";
     brief.trident = !!info.trident;
     $("mHead").textContent = info.head || "";
+    $("victoryFoot").classList.toggle("hidden", !info.victory); // campaign victory banner
     menuItems = menuItemsFor(ctx);
     menuFocus = 0;
     menuFoot();
@@ -4229,7 +4261,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       if (firstVictory) { // every level beaten: the victory screen, with music
         cue("victory");
         setTimeout(() => {
-          openMenu("won", { head: "Campaign complete", kicker: "Every line held · Glory to the defenders", title: "Victory", trident: true, text: `${stats}\n\nAll ${LEVELS.length} missions beaten. Career: ${STATS.kills} kills · ${STATS.tanks} tanks · ${STATS.wavesCleared} waves cleared. Every mission now carries the trident.` });
+          openMenu("won", { victory: true, head: "Campaign complete", kicker: "Every line held · Glory to the defenders", title: "Victory", trident: true, text: `${stats}\n\nAll ${LEVELS.length} missions beaten. Career: ${STATS.kills} kills · ${STATS.tanks} tanks · ${STATS.wavesCleared} waves cleared. Every mission now carries the trident.` });
           victoryTune(true);
         }, 1800);
       } else {
@@ -4427,8 +4459,43 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   }
 
   let last = performance.now();
+  // ---- capture mode (promo videos): the normal loop stands down and a script steps + renders each frame
+  let captureMode = false;
+  function setCapture(on, w, h) {
+    captureMode = !!on;
+    if (on) {
+      renderer.setPixelRatio(1);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      fishMat.uniforms.aspect.value = camera.aspect;
+      fishRT.setSize(Math.round(h * 1.1), Math.round(h * 1.1));
+    } else {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      resize();
+    }
+  }
+  // one frame of the game at a fixed time step; camHook(camera) can reposition the camera before drawing
+  function renderFrame(dt, camHook) {
+    if (G.mode === "playing") update(dt);
+    else updateFx(dt);
+    updateCamera(dt);
+    if (camHook) camHook(camera);
+    updateRain(dt);
+    updateSnow(dt);
+    syncFilter();
+    if (G.piloting && pilot) {
+      renderer.setRenderTarget(fishRT);
+      renderer.render(scene, droneCam);
+      renderer.setRenderTarget(null);
+      renderer.render(fishScene, fishOrtho);
+    } else renderer.render(scene, camera);
+    return canvas.style.filter || "";
+  }
+
   function frame(now) {
     requestAnimationFrame(frame);
+    if (captureMode) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     pollPad();
@@ -4474,5 +4541,5 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     begin(startIdx);
   }
 
-  window.__g = { surfaces, mouse, jav, missiles, groundY, setVision, toggleNV, nv: () => visionMode(), eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
+  window.__g = { setCapture, renderFrame, begin, openMenu, menuBackdrop, togglePilot, toggleVehicle, launchStrike, LEVELS, keys, get renderer() { return renderer; }, surfaces, mouse, jav, missiles, groundY, setVision, toggleNV, nv: () => visionMode(), eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
 })();

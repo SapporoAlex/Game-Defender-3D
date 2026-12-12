@@ -6,7 +6,7 @@
   "use strict";
   let meter = null;
   let ctx = null, master, sfxBus, musicBus, verbIn, noiseBuf, brownBuf;
-  const lastPlay = {};
+  let lastPlay = {};
   const ends = []; // end times of active sounds (voice cap)
   const MAX_VOICES = 56;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -15,14 +15,25 @@
   // note frequencies used by the music
   const N = { D1: 36.71, A1: 55, Bb1: 58.27, C2: 65.41, D2: 73.42, Eb2: 77.78, F2: 87.31, G2: 98, A2: 110, Bb2: 116.54, C3: 130.81, Cs3: 138.59, D3: 146.83, E3: 164.81, F3: 174.61, Fs3: 185, G3: 196, A3: 220, Bb3: 233.08, C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392, A4: 440, Bb4: 466.16, C5: 523.25, D5: 587.33 };
 
-  function init() {
+  // init(): live audio. init(offlineCtx): render into an OfflineAudioContext (promo soundtrack);
+  // returns a promise that resolves once the recorded samples are decoded
+  function init(ext) {
+    if (ext) {
+      ctx = ext;
+      lastPlay = {};
+      ends.length = 0;
+      return build();
+    }
     if (ctx) {
       if (ctx.state === "suspended") ctx.resume();
-      return;
+      return Promise.resolve();
     }
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
+    if (!AC) return Promise.resolve();
     ctx = new AC();
+    return build();
+  }
+  function build() {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.knee.value = 12;
@@ -48,14 +59,13 @@
     verbIn.connect(verb).connect(verbOut).connect(master);
     noiseBuf = makeNoise(false);
     brownBuf = makeNoise(true);
-    loadSample("fire", "assets/fire.mp3");
-    loadSample("boom", "assets/explosion.mp3");
+    return Promise.all([loadSample("fire", "assets/fire.mp3"), loadSample("boom", "assets/explosion.mp3")]);
   }
 
   // the original gunshot / explosion recordings (played through the same distance / pan / echo chain)
   const samples = {};
   function loadSample(key, url) {
-    fetch(encodeURI(url))
+    return fetch(encodeURI(url))
       .then((r) => r.arrayBuffer())
       .then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
       .then((buf) => (samples[key] = buf))
@@ -556,7 +566,7 @@
   // play(name, { vol, pan, dist, gap, delay, size, dur, wet })
   function play(name, o = {}) {
     if (!ctx || !FX[name]) return;
-    const now = ctx.currentTime;
+    const now = o.at !== undefined ? o.at : ctx.currentTime;
     const gap = o.gap === undefined ? 0.025 : o.gap;
     if (now - (lastPlay[name] || -9) < gap) return;
     while (ends.length && ends[0] < now) ends.shift();
@@ -575,9 +585,21 @@
     ends.push(t + len);
     ends.sort((a, b) => a - b);
   }
-  function music(name) {
+  function music(name, at) {
     if (!ctx || !CUES[name]) return;
-    CUES[name](ctx.currentTime + 0.03);
+    CUES[name]((at !== undefined ? at : ctx.currentTime) + 0.03);
+  }
+  // offline: lay the victory anthem down as a music bed between t0 and t1 (seconds)
+  function scheduleLoop(t0, t1, gain = 1) {
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(gain, t0);
+    bus.gain.setValueAtTime(gain, Math.max(t0, t1 - 1.5));
+    bus.gain.linearRampToValueAtTime(0.0001, t1);
+    bus.connect(musicBus);
+    const saved = musicBus;
+    musicBus = bus;
+    for (let t = t0, i = 0; t < t1; t += LOOP.bar, i++) scheduleBar(t, i);
+    musicBus = saved;
   }
 
   // ---------------------------------------------------------------- continuous voices
@@ -657,7 +679,7 @@
     return {
       set(o) {
         if (!alive) return;
-        const now = ctx.currentTime, rpm = clamp(o.rpm || 0, 0, 1), load = clamp(o.load || 0, 0, 1);
+        const now = o.at !== undefined ? o.at : ctx.currentTime, rpm = clamp(o.rpm || 0, 0, 1), load = clamp(o.load || 0, 0, 1);
         const f = base + span * rpm;
         for (const [osc, m] of oscs) osc.frequency.setTargetAtTime(f * m, now, T * 1.5);
         am.frequency.setTargetAtTime(f * 0.5, now, T);
@@ -675,11 +697,12 @@
         lp.frequency.setTargetAtTime(cut, now, T);
         if (pan) pan.pan.setTargetAtTime(clamp(o.pan || 0, -1, 1), now, T);
       },
-      stop() {
+      stop(at) {
         if (!alive) return;
         alive = false;
-        const now = ctx.currentTime;
+        const now = at !== undefined ? at : ctx.currentTime;
         out.gain.setTargetAtTime(0, now, 0.15);
+        if (at !== undefined) return; // offline render: the context ends on its own
         setTimeout(() => {
           for (const [osc] of oscs) osc.stop();
           am.stop(); lfo.stop(); rum.stop(); clk.stop();
@@ -721,7 +744,7 @@
     return {
       set(o) {
         if (!alive) return;
-        const now = ctx.currentTime, sp = clamp(o.speed || 0, 0, 1);
+        const now = o.at !== undefined ? o.at : ctx.currentTime, sp = clamp(o.speed || 0, 0, 1);
         m1.frequency.setTargetAtTime(110 + 170 * sp, now, 0.05);
         m2.frequency.setTargetAtTime(221 + 341 * sp, now, 0.05);
         mf.frequency.setTargetAtTime(400 + 900 * sp, now, 0.05);
@@ -729,10 +752,11 @@
         // fades in fast when the turret starts moving, winds down a little slower
         out.gain.setTargetAtTime((o.vol === undefined ? 1 : o.vol) * 0.28 * Math.min(1, sp * 1.6), now, sp > 0.02 ? 0.03 : 0.09);
       },
-      stop() {
+      stop(at) {
         if (!alive) return;
         alive = false;
-        out.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+        out.gain.setTargetAtTime(0, at !== undefined ? at : ctx.currentTime, 0.1);
+        if (at !== undefined) return;
         setTimeout(() => { m1.stop(); m2.stop(); g.stop(); out.disconnect(); }, 800);
       }
     };
@@ -748,5 +772,5 @@
     return m;
   }
 
-  window.SFX = { init, play, music, loop, level, engine, turret, names: () => Object.keys(FX), cues: () => Object.keys(CUES), get ctx() { return ctx; } };
+  window.SFX = { init, play, music, loop, scheduleLoop, level, engine, turret, names: () => Object.keys(FX), cues: () => Object.keys(CUES), get ctx() { return ctx; } };
 })();

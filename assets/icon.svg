@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a7ae2"/>
+      <stop offset="1" stop-color="#0a3f8f"/>
+    </linearGradient>
+    <linearGradient id="au" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="470">
+      <stop offset="0" stop-color="#ffe45c"/>
+      <stop offset="1" stop-color="#f2b600"/>
+    </linearGradient>
+  </defs>
+  <!-- blue shield with a gold rim -->
+  <path d="M256 22 L462 80 V246 C462 374 374 452 256 494 C138 452 50 374 50 246 V80 Z" fill="#0b2148"/>
+  <path d="M256 44 L442 96 V248 C442 360 364 430 256 470 C148 430 70 360 70 248 V96 Z" fill="url(#sh)" stroke="url(#au)" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M256 44 L442 96 V140 C380 120 320 112 256 112 C192 112 132 120 70 140 V96 Z" fill="#fff" opacity="0.08"/>
+  <!-- the tryzub -->
+  <g transform="translate(131 104) scale(2.5)">
+    <g fill="none" stroke="url(#au)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M14 14 L14 80 Q14 98 34 98 L66 98 Q86 98 86 80 L86 14"/>
+      <path d="M14 62 Q34 62 50 82 Q66 62 86 62"/>
+      <path d="M50 30 L50 116"/>
+      <path d="M40 108 L60 108"/>
+    </g>
+    <path d="M50 1 L61 20 L50 35 L39 20 Z M14 2 L21 16 L7 16 Z M86 2 L93 16 L79 16 Z" fill="url(#au)"/>
+  </g>
+</svg>
