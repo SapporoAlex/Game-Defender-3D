@@ -48,6 +48,30 @@
     verbIn.connect(verb).connect(verbOut).connect(master);
     noiseBuf = makeNoise(false);
     brownBuf = makeNoise(true);
+    loadSample("fire", "assets/fire.mp3");
+    loadSample("boom", "assets/explosion.mp3");
+  }
+
+  // the original gunshot / explosion recordings (played through the same distance / pan / echo chain)
+  const samples = {};
+  function loadSample(key, url) {
+    fetch(encodeURI(url))
+      .then((r) => r.arrayBuffer())
+      .then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
+      .then((buf) => (samples[key] = buf))
+      .catch(() => {}); // synthesised fallback stays in use
+  }
+  function smp(out, t, key, rate = 1, gain = 1) {
+    const buf = samples[key];
+    if (!buf) return 0;
+    const s = ctx.createBufferSource();
+    s.buffer = buf;
+    s.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    s.connect(g).connect(out);
+    s.start(t);
+    return buf.duration / rate;
   }
 
   function impulse(sec, decay) {
@@ -149,6 +173,7 @@
   // ---------------------------------------------------------------- sound effects
   const FX = {
     rifle(out, t) {
+      if (samples.fire) return smp(out, t, "fire", rnd(0.96, 1.04), 0.6);
       const v = rnd(0.92, 1.08);
       nz(out, t, 0.045, { type: "highpass", f: 1900 * v, peak: 0.85 });
       nz(out, t, 0.17, { type: "lowpass", f: 1600 * v, f2: 260, peak: 0.95 });
@@ -158,6 +183,7 @@
       return 0.45;
     },
     pistol(out, t) {
+      if (samples.fire) return smp(out, t, "fire", rnd(1.12, 1.2), 0.5);
       const v = rnd(0.93, 1.07);
       nz(out, t, 0.035, { type: "highpass", f: 2400 * v, peak: 0.8 });
       nz(out, t, 0.11, { type: "lowpass", f: 2400 * v, f2: 450, peak: 0.8 });
@@ -166,6 +192,7 @@
       return 0.35;
     },
     mg(out, t) { // 25mm / coax: heavier, chunkier
+      if (samples.fire) return smp(out, t, "fire", rnd(0.8, 0.86), 0.7);
       const v = rnd(0.94, 1.06);
       nz(out, t, 0.06, { type: "highpass", f: 1400 * v, peak: 0.7 });
       nz(out, t, 0.28, { type: "lowpass", f: 1000 * v, f2: 140, peak: 1 });
@@ -174,6 +201,7 @@
       return 0.5;
     },
     cannon(out, t) {
+      if (samples.boom) return Math.max(smp(out, t, "boom", 0.85, 0.9), smp(out, t, "fire", 0.5, 0.6));
       nz(out, t, 0.09, { type: "highpass", f: 1200, peak: 0.9 });
       nz(out, t, 1.5, { type: "lowpass", f: 700, f2: 70, peak: 1, brown: true, sweep: 1.0 });
       tone(out, t, 1.0, { f: 62, f2: 22, peak: 1 });
@@ -182,6 +210,7 @@
       return 2.3;
     },
     eshot(out, t) { // enemy rifle (distance handled by the chain)
+      if (samples.fire) return smp(out, t, "fire", rnd(0.85, 1.0), 0.6);
       const v = rnd(0.88, 1.06);
       nz(out, t, 0.04, { type: "highpass", f: 1600 * v, peak: 0.7 });
       nz(out, t, 0.15, { type: "lowpass", f: 1300 * v, f2: 240, peak: 0.85 });
@@ -189,12 +218,14 @@
       return 0.4;
     },
     eheavy(out, t) { // enemy tank gun / rocket launch
+      if (samples.fire) return smp(out, t, "fire", 0.6, 0.8);
       nz(out, t, 0.07, { type: "highpass", f: 900, peak: 0.6 });
       nz(out, t, 1.1, { type: "lowpass", f: 600, f2: 80, peak: 1, brown: true });
       tone(out, t, 0.7, { f: 70, f2: 26, peak: 0.9 });
       return 1.3;
     },
     sniper(out, t) { // supersonic crack + long rolling echo across the field
+      if (samples.fire) return smp(out, t, "fire", 0.75, 0.85);
       nz(out, t, 0.06, { type: "highpass", f: 2600, peak: 1 });
       nz(out, t, 0.2, { type: "lowpass", f: 2000, f2: 300, peak: 0.9 });
       tone(out, t, 0.16, { f: 140, f2: 38, peak: 0.8 });
@@ -204,6 +235,7 @@
     },
     explosion(out, t, o) {
       const k = clamp(o.size || 1, 0.4, 2.2);
+      if (samples.boom) return smp(out, t, "boom", clamp(1.12 - 0.12 * k, 0.85, 1.1) * rnd(0.97, 1.03), 0.9);
       nz(out, t, 0.3, { type: "lowpass", f: 4000, f2: 500, peak: 0.75 });
       tone(out, t, 0.9 * k, { f: 72, f2: 24, peak: 1 });
       nz(out, t, 1.7 * k, { type: "lowpass", f: 1000, f2: 70, peak: 1, brown: true, sweep: 1.2 * k });
@@ -548,6 +580,164 @@
     CUES[name](ctx.currentTime + 0.03);
   }
 
+  // ---------------------------------------------------------------- continuous voices
+  // engine(kind): diesel engine + track clatter. set({ rpm 0..1, load 0..1, vol, pan, dist })
+  function engine(kind = "tank") {
+    if (!ctx) return null;
+    const heavy = kind === "tank";
+    const base = heavy ? 26 : 34, span = heavy ? 34 : 44;
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 18000;
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    out.connect(lp);
+    if (pan) lp.connect(pan).connect(sfxBus);
+    else lp.connect(sfxBus);
+    const send = ctx.createGain();
+    send.gain.value = 0.12;
+    lp.connect(send).connect(verbIn);
+    // firing pulses: harmonics through a low-pass, amplitude-modulated at the cylinder rate
+    const tonef = ctx.createBiquadFilter();
+    tonef.type = "lowpass";
+    tonef.Q.value = 1.2;
+    const pulse = ctx.createGain();
+    pulse.gain.value = 0.55;
+    tonef.connect(pulse).connect(out);
+    const oscs = [];
+    for (const [m, type, g] of [[1, "sawtooth", 0.5], [2, "sawtooth", 0.25], [0.5, "square", 0.35], [3.02, "triangle", 0.1]]) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      const og = ctx.createGain();
+      og.gain.value = g;
+      o.connect(og).connect(tonef);
+      o.start();
+      oscs.push([o, m]);
+    }
+    const am = ctx.createOscillator();
+    am.type = "sine";
+    const amDepth = ctx.createGain();
+    amDepth.gain.value = 0.35;
+    am.connect(amDepth).connect(pulse.gain);
+    am.start();
+    // exhaust / mechanical rumble
+    const rum = ctx.createBufferSource();
+    rum.buffer = brownBuf;
+    rum.loop = true;
+    const rumF = ctx.createBiquadFilter();
+    rumF.type = "bandpass";
+    rumF.Q.value = 0.7;
+    const rumG = ctx.createGain();
+    rumG.gain.value = 0.5;
+    rum.connect(rumF).connect(rumG).connect(out);
+    rum.start(0, Math.random() * 1.5);
+    // track clatter: bright noise chopped by a square LFO whose rate follows ground speed
+    const clk = ctx.createBufferSource();
+    clk.buffer = noiseBuf;
+    clk.loop = true;
+    const clkF = ctx.createBiquadFilter();
+    clkF.type = "bandpass";
+    clkF.frequency.value = heavy ? 1500 : 1900;
+    clkF.Q.value = 1.5;
+    const clkG = ctx.createGain();
+    clkG.gain.value = 0;
+    const gate = ctx.createGain();
+    gate.gain.value = 0;
+    const lfo = ctx.createOscillator();
+    lfo.type = "square";
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 0.5;
+    lfo.connect(lfoG).connect(gate.gain);
+    lfo.start();
+    clk.connect(clkF).connect(gate).connect(clkG).connect(out);
+    clk.start(0, Math.random() * 1.5);
+    let alive = true;
+    const T = 0.08;
+    return {
+      set(o) {
+        if (!alive) return;
+        const now = ctx.currentTime, rpm = clamp(o.rpm || 0, 0, 1), load = clamp(o.load || 0, 0, 1);
+        const f = base + span * rpm;
+        for (const [osc, m] of oscs) osc.frequency.setTargetAtTime(f * m, now, T * 1.5);
+        am.frequency.setTargetAtTime(f * 0.5, now, T);
+        tonef.frequency.setTargetAtTime(180 + 900 * rpm + 500 * load, now, T);
+        rumF.frequency.setTargetAtTime(90 + 260 * rpm, now, T);
+        rumG.gain.setTargetAtTime(0.35 + 0.5 * load, now, T);
+        lfo.frequency.setTargetAtTime(2 + 9 * clamp(o.speed || 0, 0, 1), now, T);
+        clkG.gain.setTargetAtTime(0.22 * clamp(o.speed || 0, 0, 1), now, T);
+        let vol = o.vol === undefined ? 1 : o.vol, cut = 18000;
+        if (o.dist !== undefined) {
+          vol *= 1 / (1 + o.dist / 18);
+          cut = 12000 * Math.exp(-o.dist / 45) + 300;
+        }
+        out.gain.setTargetAtTime(vol * 0.32, now, T * 2);
+        lp.frequency.setTargetAtTime(cut, now, T);
+        if (pan) pan.pan.setTargetAtTime(clamp(o.pan || 0, -1, 1), now, T);
+      },
+      stop() {
+        if (!alive) return;
+        alive = false;
+        const now = ctx.currentTime;
+        out.gain.setTargetAtTime(0, now, 0.15);
+        setTimeout(() => {
+          for (const [osc] of oscs) osc.stop();
+          am.stop(); lfo.stop(); rum.stop(); clk.stop();
+          lp.disconnect(); send.disconnect();
+        }, 1200);
+      }
+    };
+  }
+
+  // turret(): electric traverse motor whine + gear grind. set({ speed 0..1, vol })
+  function turret() {
+    if (!ctx) return null;
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    out.connect(sfxBus);
+    const m1 = ctx.createOscillator(), m2 = ctx.createOscillator();
+    m1.type = "sawtooth";
+    m2.type = "square";
+    const mf = ctx.createBiquadFilter();
+    mf.type = "bandpass";
+    mf.Q.value = 3;
+    const mg = ctx.createGain();
+    mg.gain.value = 0.22;
+    m1.connect(mf);
+    m2.connect(mf);
+    mf.connect(mg).connect(out);
+    const g = ctx.createBufferSource();
+    g.buffer = noiseBuf;
+    g.loop = true;
+    const gf = ctx.createBiquadFilter();
+    gf.type = "bandpass";
+    gf.frequency.value = 900;
+    gf.Q.value = 2;
+    const gg = ctx.createGain();
+    gg.gain.value = 0.25;
+    g.connect(gf).connect(gg).connect(out);
+    m1.start(); m2.start(); g.start(0, Math.random());
+    let alive = true;
+    return {
+      set(o) {
+        if (!alive) return;
+        const now = ctx.currentTime, sp = clamp(o.speed || 0, 0, 1);
+        m1.frequency.setTargetAtTime(110 + 170 * sp, now, 0.05);
+        m2.frequency.setTargetAtTime(221 + 341 * sp, now, 0.05);
+        mf.frequency.setTargetAtTime(400 + 900 * sp, now, 0.05);
+        gf.frequency.setTargetAtTime(700 + 600 * sp, now, 0.05);
+        // fades in fast when the turret starts moving, winds down a little slower
+        out.gain.setTargetAtTime((o.vol === undefined ? 1 : o.vol) * 0.28 * Math.min(1, sp * 1.6), now, sp > 0.02 ? 0.03 : 0.09);
+      },
+      stop() {
+        if (!alive) return;
+        alive = false;
+        out.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+        setTimeout(() => { m1.stop(); m2.stop(); g.stop(); out.disconnect(); }, 800);
+      }
+    };
+  }
+
   // peak output level over the last ~40 ms (0..1), for debugging
   function level() {
     if (!meter) return 0;
@@ -558,5 +748,5 @@
     return m;
   }
 
-  window.SFX = { init, play, music, loop, level, names: () => Object.keys(FX), cues: () => Object.keys(CUES), get ctx() { return ctx; } };
+  window.SFX = { init, play, music, loop, level, engine, turret, names: () => Object.keys(FX), cues: () => Object.keys(CUES), get ctx() { return ctx; } };
 })();

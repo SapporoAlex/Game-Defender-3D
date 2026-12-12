@@ -1605,7 +1605,7 @@
     fireShot(player, _mzApc.x, _mzApc.y, _mzApc.z, dir.x, dir.y, dir.z, 0.012 + (Math.abs(apc.speed) > 1 ? 0.006 : 0), 24, _mzApc.clone(), 300, apc.kind === "tank" ? "tankmg" : "apc");
     STATS.shots++;
     shake = Math.min(1, shake + 0.015);
-    sfx("mg", { vol: 0.75, gap: 0.04 });
+    sfx("mg", { vol: 0.75, gap: 0.04, wet: 0.05 });
   }
 
   function fireCannon() {
@@ -1626,7 +1626,7 @@
     puff(_mzApc.x, _mzApc.y, _mzApc.z, 0x999999, 1.2, 4);
     shake = Math.min(1, shake + 0.3);
     rumble(0.9, 0.5, 220);
-    sfx("cannon", { vol: 1.2, important: true });
+    sfx("cannon", { vol: 1.2, important: true, wet: 0.1 });
     if (hit.kind !== "none") explode(end.x, Math.max(end.y, 0.5), end.z, 7, 280, "cannon");
   }
 
@@ -1977,6 +1977,62 @@
     const pan = d > 0.5 ? ((dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d) * 0.8 : 0;
     sfx(name, Object.assign({ dist: d, pan }, o));
   }
+  // ---- vehicle audio: your APC / tank engine + turret motor, and engines on the nearest enemy tanks
+  const vAud = { apc: null, eng: null, tur: null, yaw: 0, pitch: 0, enemy: new Map() };
+  const panOf = (x, z) => {
+    const dx = x - camPos.x, dz = z - camPos.z, d = Math.hypot(dx, dz);
+    return d > 0.5 ? ((dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d) * 0.8 : 0;
+  };
+  function stopVehicleAudio() {
+    if (vAud.eng) vAud.eng.stop();
+    if (vAud.tur) vAud.tur.stop();
+    vAud.eng = vAud.tur = vAud.apc = null;
+    for (const v of vAud.enemy.values()) v.stop();
+    vAud.enemy.clear();
+  }
+  function updateVehicleAudio(dt) {
+    if (!window.SFX || !SFX.ctx) return;
+    // own vehicle
+    if (vAud.apc && (vAud.apc !== apc || !apc || !apc.alive)) {
+      if (vAud.eng) vAud.eng.stop();
+      if (vAud.tur) vAud.tur.stop();
+      vAud.eng = vAud.tur = vAud.apc = null;
+    }
+    if (apc && apc.alive) {
+      if (!vAud.apc) {
+        vAud.apc = apc;
+        vAud.eng = SFX.engine(apc.kind === "tank" ? "tank" : "apc");
+        vAud.tur = SFX.turret();
+        vAud.yaw = player.yaw;
+        vAud.pitch = player.pitch;
+      }
+      const sp = clamp(Math.abs(apc.speed) / (apc.spec.max || 10), 0, 1);
+      const thr = G.inVeh ? Math.abs(clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - pad.ly, -1, 1)) : 0;
+      const d = Math.hypot(apc.x - camPos.x, apc.z - camPos.z);
+      if (G.inVeh) vAud.eng.set({ rpm: 0.12 + 0.55 * sp + 0.3 * thr, load: thr, speed: sp, vol: 1 });
+      else vAud.eng.set({ rpm: 0.06, load: 0, speed: 0, vol: 1.1, dist: d, pan: panOf(apc.x, apc.z) }); // parked, idling
+      // turret traverse / gun elevation speed
+      let w = 0;
+      if (G.inVeh && !G.piloting) {
+        const dy = Math.atan2(Math.sin(player.yaw - vAud.yaw), Math.cos(player.yaw - vAud.yaw));
+        w = (Math.abs(dy) + Math.abs(player.pitch - vAud.pitch) * 0.6) / Math.max(dt, 1e-3);
+      }
+      vAud.yaw = player.yaw;
+      vAud.pitch = player.pitch;
+      vAud.tur.set({ speed: clamp(w / 1.8, 0, 1), vol: apc.kind === "tank" ? 1 : 0.8 });
+    }
+    // the three nearest enemy armoured vehicles
+    const near = G.enemies.filter((e) => e.alive && e.def.vehicle).map((e) => [e, Math.hypot(e.x - camPos.x, e.z - camPos.z)]).filter(([, d]) => d < 170).sort((a, b) => a[1] - b[1]).slice(0, 3);
+    const keep = new Set(near.map(([e]) => e));
+    for (const [u, v] of vAud.enemy) if (!keep.has(u)) { v.stop(); vAud.enemy.delete(u); }
+    for (const [u, d] of near) {
+      let v = vAud.enemy.get(u);
+      if (!v) { v = SFX.engine("tank"); vAud.enemy.set(u, v); }
+      const sp = clamp((u.speed || 0) / ((u.def.speed || 2) * 1.2), 0, 1);
+      v.set({ rpm: 0.12 + 0.6 * sp + (u.def.boss ? 0.1 : 0), load: sp, speed: sp, vol: u.def.boss ? 1.5 : 1.2, dist: d, pan: panOf(u.x, u.z) });
+    }
+  }
+
   // enemy gunfire
   function playAt(src, vol, kind = "eshot") {
     sfxAt(kind, src.x, src.z, { vol: vol * 1.6, gap: kind === "eshot" ? 0.03 : 0.08 });
@@ -3082,7 +3138,7 @@
     }
     recoilKick = Math.min(0.05, recoilKick + w.kick * 2);
     player.pitch += w.kick + recoilKick * 0.15;
-    sfx(player.weapon === "pistol" ? "pistol" : "rifle", { vol: 0.95, gap: 0.02 });
+    sfx(player.weapon === "pistol" ? "pistol" : "rifle", { vol: 0.95, gap: 0.02, wet: 0.05 });
     rumble(0, 0.35, 40);
     if (st.ammo <= 0 && st.res > 0) startReload();
   }
@@ -3706,6 +3762,9 @@
     if (player.model) player.model.root.visible = false;
     sun.position.set(player.x - 45, 85, player.z + 30);
     sun.target.position.set(player.x, 0, player.z);
+    skyMesh.position.copy(camera.position); // sky dome and stars travel with the camera
+    stars.position.copy(camera.position);
+    moon.visible = false; // the moon is parked at the origin otherwise: a giant white ball on the field
   }
 
   // pick a random level for the menu backdrop and clear the field of units
@@ -4322,6 +4381,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     updateGrenades(dt);
     updateMines(dt);
     updateApcVisual(dt);
+    updateVehicleAudio(dt);
     updateStrikeDrones(dt);
     updateBombs(dt);
     updateEnemyDrones(dt);
@@ -4379,6 +4439,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     } else {
       updateFx(dt);
       seekerTone(0, 0);
+      if (vAud.apc || vAud.enemy.size) stopVehicleAudio();
     }
     updateCamera(dt);
     updateRain(dt);
