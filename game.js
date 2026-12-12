@@ -418,7 +418,7 @@
     const m = (visionMode() + 1) % 3;
     setVision(m);
     msg(`VISION: ${VISION_NAMES[m]}`, 1.2);
-    play("reinf", 0.25, 0.1);
+    sfx(m ? "nvOn" : "nvOff", { vol: 1 });
   }
 
   // -------------------------------------------------------------- materials
@@ -1493,7 +1493,7 @@
     apc.hp -= d;
     if (G.inVeh) {
       shake = Math.min(1, shake + 0.06);
-      play("hurt", 0.25, 0.2);
+      sfx("vehHit", { vol: 0.8, gap: 0.12 });
     }
     if (apc.hp <= 0) destroyApc();
   }
@@ -1504,7 +1504,7 @@
     apc.speed = 0;
     spawnFx(apc.x, 1.6, apc.z, 0xff8a1f, 45, 14, 0.22, 1.1);
     puff(apc.x, 1.5, apc.z, 0x222222, 2.2, 12);
-    play("boom", 0.8);
+    sfxAt("explosion", apc.x, apc.z, { size: 1.8, vol: 1.6, important: true });
     apc.model.root.traverse((o) => {
       if (o.isMesh) o.material = mat(0x1a1a1a);
     });
@@ -1566,7 +1566,7 @@
         if (Math.hypot(e.x - apc.x, e.z - apc.z) < apc.r + e.r + 0.3 && e.def.scale < 1.5) {
           spawnFx(e.x, 0.6, e.z, 0xcc3322, 6, 4, 0.12, 0.4);
           killUnit(e, false, "runover");
-          play("death", 0.45, 0.08); // the scream: run over
+          sfx("impact", { vol: 0.9, gap: 0.08 }); // run over
         }
       }
     }
@@ -1605,7 +1605,7 @@
     fireShot(player, _mzApc.x, _mzApc.y, _mzApc.z, dir.x, dir.y, dir.z, 0.012 + (Math.abs(apc.speed) > 1 ? 0.006 : 0), 24, _mzApc.clone(), 300, apc.kind === "tank" ? "tankmg" : "apc");
     STATS.shots++;
     shake = Math.min(1, shake + 0.015);
-    play("fire", 0.3, 0.05);
+    sfx("mg", { vol: 0.75, gap: 0.04 });
   }
 
   function fireCannon() {
@@ -1626,6 +1626,7 @@
     puff(_mzApc.x, _mzApc.y, _mzApc.z, 0x999999, 1.2, 4);
     shake = Math.min(1, shake + 0.3);
     rumble(0.9, 0.5, 220);
+    sfx("cannon", { vol: 1.2, important: true });
     if (hit.kind !== "none") explode(end.x, Math.max(end.y, 0.5), end.z, 7, 280, "cannon");
   }
 
@@ -1635,7 +1636,7 @@
     spawnFx(x, y, z, 0xffd27a, 12, 16, 0.12, 0.5);
     puff(x, y, z, 0x333333, 1.8, 6);
     flashAt(new THREE.Vector3(x, y, z), radius * 0.45);
-    play("boom", 0.55, 0.08);
+    sfxAt("explosion", x, z, { size: radius / 6.5, vol: 1.5, gap: 0.06, important: true });
     let any = false;
     for (const e of [...G.enemies]) {
       const d = Math.hypot(e.x - x, e.z - z), reach = radius + e.r;
@@ -1733,7 +1734,7 @@
     G.droneCharges--;
     const model = buildDrone(0xff4136, 1.4);
     strikeDrones.push({ x: player.x, y: 2.2, z: player.z, target, model, t: 0 });
-    play("reinf", 0.5, 0.2);
+    sfx("droneLaunch", { vol: 0.9 });
   }
 
   function updateStrikeDrones(dt) {
@@ -1847,7 +1848,7 @@
     mesh_.scale.set(0.25, 0.25, 0.4);
     scene.add(mesh_);
     bombs.push({ x: pilot.x, y: pilot.y - 0.6, z: pilot.z, vx: 0, vz: 0, vy: 0, mesh: mesh_ });
-    play("reinf", 0.3, 0.1);
+    sfx("bombDrop", { vol: 0.9 });
   }
 
   function updateBombs(dt) {
@@ -1882,14 +1883,14 @@
     scene.add(mk);
     eDrones.push({ isDrone: true, alive: true, hp: 60, r: 1.3, h: 1.8, gy: 39, x: sx, y: 40, z: sz, sy: 40, tx, tz, total: Math.hypot(tx - sx, tz - sz), model, marker: mk, t: 0 });
     msg("ENEMY DRONE INBOUND — MOVE!", 2.4);
-    play("wave", 0.6, 1);
+    sfx("alarm", { vol: 1, important: true });
   }
   function enemyBlast(x, y, z, radius, dmg) {
     spawnFx(x, y, z, 0xff8a1f, 28, 12, 0.2, 0.9);
     spawnFx(x, y, z, 0xffd27a, 12, 16, 0.12, 0.5);
     puff(x, y, z, 0x333333, 1.8, 6);
     flashAt(new THREE.Vector3(x, y, z), radius * 0.45);
-    play("boom", 0.7, 0.08);
+    sfxAt("explosion", x, z, { size: radius / 6.5, vol: 1.5, gap: 0.06, important: true });
     for (const t of enemyTargets()) {
       const d = Math.hypot(t.x - x, t.z - z), reach = radius + (t.r || 0.5);
       if (d < reach) damageUnit(t, dmg * (1 - 0.6 * (d / reach)) * (t.isVehicle ? 1.2 : 1), false, true);
@@ -1905,7 +1906,7 @@
     spawnFx(d.x, d.y, d.z, 0xffd27a, 8, 12, 0.1, 0.4);
     puff(d.x, d.y, d.z, 0x333333, 1.4, 5);
     flashAt(new THREE.Vector3(d.x, d.y, d.z), 3);
-    play("boom", 0.45, 0.08);
+    sfxAt("explosion", d.x, d.z, { size: 0.6, vol: 1.2, gap: 0.06 });
     scene.remove(d.model.root);
     scene.remove(d.marker);
     const i = eDrones.indexOf(d);
@@ -1961,43 +1962,24 @@
   }
 
   // ------------------------------------------------------------------- audio
-  const SND = {};
-  const sndLast = {};
+  const SND = {}; // SND.fire is set once the audio engine has started (needs a user gesture)
   function loadAudio() {
-    const files = {
-      fire: "fire.mp3", boom: "explosion.mp3", hurt: "damage.mp3", death: "death.mp3", heal: "health.mp3",
-      clear: "clear.mp3", wave: "level up.mp3", empty: "ammo out.mp3", boss: "b1e.mp3", bossDie: "b1d.mp3",
-      win: "win.mp3", boss2: "b2e.mp3", bossDie2: "b2d.mp3", reinf: "ammo.mp3", efire: "fire.mp3"
-    };
-    for (const [k, f] of Object.entries(files)) {
-      const a = new Audio(encodeURI("assets/" + f));
-      a.preload = "auto";
-      SND[k] = a;
-    }
+    if (window.SFX) SFX.init();
+    SND.fire = true;
   }
-  let sndActive = 0;
-  function play(name, vol = 1, gap = 0.05, rate = 1) {
-    const a = SND[name];
-    if (!a || sndActive > 28) return;
-    const now = performance.now() / 1000;
-    if (now - (sndLast[name] || 0) < gap) return;
-    sndLast[name] = now;
-    const c = a.cloneNode();
-    c.volume = clamp(vol, 0, 1);
-    if (rate !== 1) {
-      c.preservesPitch = false;
-      c.playbackRate = rate;
-    }
-    sndActive++;
-    const done = () => { sndActive = Math.max(0, sndActive - 1); c.onended = c.onerror = null; };
-    c.onended = c.onerror = done;
-    c.play().catch(done);
+  window.addEventListener("pointerdown", loadAudio, { once: true }); // browsers only allow audio after a gesture
+  window.addEventListener("keydown", loadAudio, { once: true });
+  const sfx = (name, o) => window.SFX && SFX.play(name, o);
+  const cue = (name) => window.SFX && SFX.music(name);
+  // positional sound: distance from the camera sets loudness / muffling / echo, bearing sets stereo pan
+  function sfxAt(name, x, z, o = {}) {
+    const dx = x - camPos.x, dz = z - camPos.z, d = Math.hypot(dx, dz);
+    const pan = d > 0.5 ? ((dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d) * 0.8 : 0;
+    sfx(name, Object.assign({ dist: d, pan }, o));
   }
-  // enemy gunfire: loudness falls off linearly with distance from the player
-  function playAt(src, vol, rate = 1, maxD = 230) {
-    const d = Math.hypot(src.x - player.x, src.z - player.z);
-    const v = vol * clamp(1 - d / maxD, 0, 1);
-    if (v > 0.015) play("efire", v, 0.035, rate);
+  // enemy gunfire
+  function playAt(src, vol, kind = "eshot") {
+    sfxAt(kind, src.x, src.z, { vol: vol * 1.6, gap: kind === "eshot" ? 0.03 : 0.08 });
   }
 
   // --------------------------------------------------------------- particles
@@ -2165,7 +2147,7 @@
       $("hurt").style.transition = "opacity .6s";
       $("hurt").style.opacity = "0";
     });
-    play("hurt", 0.35, 0.15);
+    sfx("hurt", { vol: 0.9, gap: 0.15 });
     rumble(0.7, 0.9, 160);
     if (player.hp <= 0) {
       player.hp = 0;
@@ -2213,13 +2195,13 @@
       if (u.def.vehicle) {
         spawnFx(u.x, 1.5, u.z, 0xff8a1f, 30, 12, 0.2, 1);
         puff(u.x, 1.5, u.z, 0x222222, 2, 8);
-        play("boom", 0.6, 0.1);
+        sfxAt("explosion", u.x, u.z, { size: 1.5, vol: 1.6, important: true });
         u.model.root.traverse((o) => {
           if (o.isMesh) o.material = mat(0x1a1a1a);
         });
       }
       if (u.def.boss) {
-        play(G.levelIdx ? "bossDie2" : "bossDie", 1);
+        cue("bossDie");
         spawnFx(u.x, 1.5, u.z, 0xff8a1f, 35, 14, 0.2, 1.1);
         puff(u.x, 1, u.z, 0x222222, 1.6, 10);
       }
@@ -2237,6 +2219,7 @@
   const hitEl = $("hit");
   let hitTimer = 0;
   function hitMarker(head) {
+    sfx("hitTick", { vol: head ? 1.3 : 0.8, gap: 0.04 });
     hitEl.className = "on" + (head ? " head" : "");
     clearTimeout(hitTimer);
     hitTimer = setTimeout(() => (hitEl.className = ""), 90);
@@ -2312,7 +2295,7 @@
         dmg *= (shooter.def && shooter.def.vehMul) || hit.unit.armor || 0.4;
         if (shooter.def && shooter.def.rocket) {
           spawnFx(end.x, end.y, end.z, 0xff8a1f, 12, 8, 0.25, 0.5);
-          play("boom", 0.3, 0.25);
+          sfxAt("explosion", end.x, end.z, { size: 0.7, vol: 1.1, gap: 0.2 });
         }
       }
       spawnFx(end.x, end.y, end.z, 0xffd27a, 3, 3, 0.07, 0.3);
@@ -2514,7 +2497,7 @@
       G.boss = u;
       $("boss").firstElementChild.textContent = LEVEL.bossName;
       $("boss").classList.remove("hidden");
-      play(G.levelIdx ? "boss2" : "boss", 1);
+      cue("bossIntro");
       msg(`${LEVEL.bossName} APPROACHES`, 3);
     }
     return u;
@@ -2537,7 +2520,7 @@
     if (isBoss) G.bossSpawned = true;
     if (!isBoss) {
       msg(`WAVE ${i + 1}`, 2.2);
-      play("wave", 0.6);
+      cue("waveStart");
     }
   }
 
@@ -2576,14 +2559,14 @@
         endGame(true);
         return;
       }
-      play("clear", 0.7);
+      cue("waveClear");
       G.waveState = "intermission";
       G.timer = PREP;
       msg(G.waveIdx === LEVEL.waves.length - 1 ? "FINAL ASSAULT INCOMING — PREPARE" : `WAVE CLEARED — ${PREP}s TO PREPARE`, 3);
       // reinforcements, repairs, medkit
       const add = Math.max(0, Math.min(LEVEL.reinforcements, (LEVEL.maxSquad || MAX_SQUAD) - G.friends.length));
       for (let i = 0; i < add; i++) spawnFriend(rnd(-20, 20), LINE_Z + 6);
-      if (add > 0) play("reinf", 0.6);
+      if (add > 0) sfx("radio", { vol: 1 });
       for (const f of G.friends) f.hp = Math.min(f.maxHp, f.hp + 35);
       G.line = Math.min(LEVEL.lineHp, G.line + 2);
       spawnPickup(rnd(-12, 12), PLAYER_START.z + rnd(6, 14));
@@ -2776,7 +2759,7 @@
       if (d < 80 && u.cd <= 0) {
         u.cd = rnd(0.5, 1.0);
         aimAt(u, u.target, 0.06, 6);
-        play("fire", 0.1, 0.09);
+        sfxAt("rifle", u.x, u.z, { vol: 0.9, gap: 0.04 });
       }
     } else u.speed = 0;
     pushOutCovers(u);
@@ -2812,7 +2795,7 @@
       if (u.cd <= 0 && Math.abs(((want - u.yaw + Math.PI) % (Math.PI * 2)) - Math.PI) < 0.35) {
         u.cd = rnd(0.45, 0.9);
         aimAt(u, u.target, 0.03, 26);
-        play("fire", 0.1, 0.09);
+        sfxAt("rifle", u.x, u.z, { vol: 0.9, gap: 0.04 });
       }
     } else if (moving) {
       u.yaw = lerpAngle(u.yaw, Math.atan2(-dxs, -dzs), Math.min(1, dt * 8));
@@ -2827,7 +2810,7 @@
     G.line -= u.def.breach;
     STATS.breached++;
     spawnFx(u.x, 1, u.z, 0xff4136, 10, 6, 0.2, 0.5);
-    play("boom", 0.4, 0.1);
+    sfx("breach", { vol: 1, important: true });
     msg(G.line > 0 ? "THEY ARE THROUGH THE LINE!" : "LINE BROKEN", 1.2);
     u.alive = false;
     G.enemies.splice(G.enemies.indexOf(u), 1);
@@ -2865,7 +2848,7 @@
           if (u.melee <= 0) {
             u.melee = def.rate;
             damageUnit(u.target, def.dmg, false);
-            if (u.target.isPlayer) { play("hurt", 0.3, 0.2); play("death", 0.4, 0.25); } // the scream: knifed at close quarters
+            if (u.target.isPlayer) sfx("impact", { vol: 0.9, gap: 0.25 }); // knifed at close quarters
           }
           u.yaw = lerpAngle(u.yaw, Math.atan2(-(tx - u.x), -(tz - u.z)), Math.min(1, dt * 12));
           pushOutCovers(u);
@@ -2901,7 +2884,7 @@
         if (u.cd <= 0) {
           u.cd = def.rate * rnd(0.8, 1.4);
           aimAt(u, u.target, def.spread * (moving ? 1.5 : 1), def.dmg);
-          playAt(u, def.boss ? 0.85 : def.rocket ? 0.65 : 0.45, def.rocket || def.vehicle ? 0.6 : rnd(0.85, 1.0));
+          playAt(u, def.boss ? 1 : def.rocket || def.vehicle ? 0.9 : 0.6, def.rocket || def.vehicle ? "eheavy" : "eshot");
         }
       } else {
         u.yaw = lerpAngle(u.yaw, Math.atan2(-(tx - u.x), -(tz - u.z)), Math.min(1, dt * 6));
@@ -2961,7 +2944,7 @@
         const dx = tx - ox, dy = ty - oy, dz = tz - oz, len = Math.hypot(dx, dy, dz) || 1;
         fireShot(u, ox, oy, oz, dx / len, dy / len, dz / len, 0.0025, def.dmg, _mz.clone(), 320);
         flashAt(_mz, 0.5);
-        playAt(u, 1.0, 0.75, 340);
+        playAt(u, 1.0, "sniper");
       }
     }
     pushOutCovers(u);
@@ -3004,7 +2987,7 @@
       const ty = (r.target.gy || 0) + 1.25 * (r.target.def ? r.target.def.scale : 1);
       const dx = r.target.x - _rw.x, dy = ty - oy, dz = r.target.z - _rw.z, len = Math.hypot(dx, dy, dz) || 1;
       fireShot(u, _rw.x, oy, _rw.z, dx / len, dy / len, dz / len, 0.05 + len * 0.0002, 4.5, _mz.clone());
-      playAt(_rw, 0.35, rnd(0.85, 1.0));
+      playAt(_rw, 0.45);
     }
   }
 
@@ -3057,7 +3040,7 @@
     player.weapon = w;
     player.reloadT = 0;
     player.swapT = 0.25;
-    play("reinf", 0.2, 0.1);
+    sfx("swap", { vol: 0.9 });
   }
   function cycleWeapon() {
     setWeapon(WEAPON_ORDER[(WEAPON_ORDER.indexOf(player.weapon) + 1) % WEAPON_ORDER.length]);
@@ -3072,7 +3055,7 @@
     if (st.res <= 0) return msg("NO AMMO — RESUPPLY AT A CRATE", 1.4);
     player.reloadT = w.reload;
     player.reloadWeapon = player.weapon;
-    play("empty", 0.4, 0.3);
+    sfx("reload", { vol: 0.9, dur: w.reload });
   }
   function finishReload() {
     const w = WEAPONS[player.reloadWeapon], st = player.wp[player.reloadWeapon];
@@ -3099,7 +3082,7 @@
     }
     recoilKick = Math.min(0.05, recoilKick + w.kick * 2);
     player.pitch += w.kick + recoilKick * 0.15;
-    play("fire", w.vol, 0.05);
+    sfx(player.weapon === "pistol" ? "pistol" : "rifle", { vol: 0.95, gap: 0.02 });
     rumble(0, 0.35, 40);
     if (st.ammo <= 0 && st.res > 0) startReload();
   }
@@ -3108,6 +3091,7 @@
     if (player.meleeCd > 0 || G.inVeh || G.piloting || !player.alive) return;
     player.meleeCd = 0.55;
     player.meleeT = 0.35;
+    sfx("whoosh", { vol: 0.9 });
     player.reloadT = 0;
     const [fx_, fz_] = forwardVec(player.yaw);
     let hit = false;
@@ -3121,7 +3105,7 @@
     }
     if (hit) {
       hitMarker(false);
-      play("damage", 0.4, 0.1);
+      sfx("meleeHit", { vol: 1 });
       shake = Math.min(1, shake + 0.1);
       rumble(0.5, 0.3, 90);
     }
@@ -3140,7 +3124,7 @@
     m.scale.setScalar(0.14);
     scene.add(m);
     grenades.push({ x: player.x + dx * 0.7, y: (player.gy || 0) + 1.55, z: player.z + dz * 0.7, vx: dx * 18, vy: dy * 18 + 3.5, vz: dz * 18, fuse: 2.4, mesh: m });
-    play("reinf", 0.3, 0.1);
+    sfx("grenade", { vol: 0.9 });
   }
 
   function updateGrenades(dt) {
@@ -3198,7 +3182,7 @@
     kit.mines--;
     STATS.minesPlaced++;
     mines.push({ x, z, armT: 1.2, mesh: g, lightMat });
-    play("ammo", 0.5, 0.1);
+    sfx("mine", { vol: 0.9 });
   }
 
   function updateMines(dt) {
@@ -3229,7 +3213,7 @@
     kit.gren = kit.grenMax;
     kit.mines = kit.minesMax;
     player.wp.javelin.ammo = 1;
-    play("ammo", 0.7, 0.2);
+    sfx("resupply", { vol: 1 });
     msg("RESUPPLIED — ammo · grenades · mines · javelin", 1.6);
   }
   function interact() {
@@ -3344,7 +3328,7 @@
     else seekerTone(0, 0);
 
     if (press) {
-      if (player.wp.javelin.ammo <= 0) msg("NO MISSILE — RESUPPLY AT A CRATE", 1.4);
+      if (player.wp.javelin.ammo <= 0) { sfx("click", { vol: 1 }); msg("NO MISSILE — RESUPPLY AT A CRATE", 1.4); }
       else if (jav.locked) fireJavelin(jav.target);
       else if (jav.noLock) msg("SEEKER JAMMED — CAN'T LOCK THE TERMINATOR", 1.4);
       else msg("NO LOCK — HOLD THE LASER ON A TARGET", 1.2);
@@ -3398,7 +3382,7 @@
     jav.locked = false;
     seekerTone(0, 0);
     puff(x, y, z, 0xdddddd, 0.6, 5);
-    play("fire", 0.55, 0, 0.5);
+    sfx("javelin", { vol: 1.1, important: true });
     shake = Math.min(1, shake + 0.12);
     rumble(0.6, 0.4, 160);
     msg("MISSILE AWAY", 1.0);
@@ -3607,7 +3591,7 @@
       else if (st.ammo <= 0) {
         player.fireCd = 0.4;
         if (st.res > 0) startReload();
-        else msg("NO AMMO — RESUPPLY AT A CRATE", 1.2);
+        else { sfx("click", { vol: 1 }); msg("NO AMMO — RESUPPLY AT A CRATE", 1.2); }
       } else shootPlayer();
     }
     recoilKick *= Math.pow(0.0005, dt);
@@ -3645,8 +3629,9 @@
 
   // ------------------------------------------------------- camera-view effects
   // bomber drone: a wide square render warped (equidistant fisheye) into a round image
-  const FISH_TH = (62 * Math.PI) / 180; // view angle from straight down at the rim of the circle
-  const droneCam = new THREE.PerspectiveCamera(124, 1, 0.3, 1600);
+  const FISH_DEG = 52; // view angle from straight down at the rim of the circle (lower = less fisheye)
+  const FISH_TH = (FISH_DEG * Math.PI) / 180;
+  const droneCam = new THREE.PerspectiveCamera(FISH_DEG * 2, 1, 0.3, 1600);
   const fishRT = new THREE.WebGLRenderTarget(1024, 1024);
   const fishMat = new THREE.ShaderMaterial({
     uniforms: { tDiffuse: { value: fishRT.texture }, aspect: { value: 1 }, thMax: { value: FISH_TH } },
@@ -3688,7 +3673,66 @@
 
   // ------------------------------------------------------------------ camera
   const camPos = new THREE.Vector3();
+  // main-menu backdrop: a high, slow fly-over of the battlefield, looking toward the enemy side
+  let menuCamT = 0, menuSeed = 0;
+  function updateMenuCamera(dt) {
+    menuCamT += dt;
+    const t = menuCamT, k = menuSeed;
+    const ang = k + t * 0.028; // slow constant orbit around the middle of the battlefield
+    const R = 118 + Math.sin(t * 0.05 + k) * 14;
+    const cx = 0, cz = -85;
+    const x = cx + Math.sin(ang) * R, z = cz + Math.cos(ang) * R;
+    const y = Math.max(terrainY(x, z), 0) + 44 + Math.sin(t * 0.07 + k) * 6;
+    const tx = cx + Math.sin(ang * 1.7) * 18, tz = cz + Math.cos(ang * 1.3) * 18;
+    camera.up.set(0, 1, 0);
+    camera.position.set(x, y, z);
+    camPos.copy(camera.position);
+    camera.lookAt(tx, terrainY(tx, tz), tz);
+    if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }
+    // push the fog back so the whole field reads from up here
+    scene.fog.near = TH.night ? 20 : TH.fogN + 40;
+    scene.fog.far = TH.night ? 230 : TH.fogF * 1.6 + 70;
+    if (TH.night) { // moonlit for the menu: readable, still clearly night
+      hemi.color.setHex(0x8fa6d6);
+      hemi.groundColor.setHex(0x1e2a1c);
+      hemi.intensity = 2.0;
+      sun.color.setHex(0xaac0ff);
+      sun.intensity = 0.9;
+      renderer.toneMappingExposure = 1.55;
+      scene.fog.color.setHex(0x0b1424);
+    }
+    player.x = tx; // keeps the sun's shadow box on what the camera is looking at
+    player.z = tz + 20;
+    if (player.model) player.model.root.visible = false;
+    sun.position.set(player.x - 45, 85, player.z + 30);
+    sun.target.position.set(player.x, 0, player.z);
+  }
+
+  // pick a random level for the menu backdrop and clear the field of units
+  function menuBackdrop() {
+    const i = (Math.random() * LEVELS.length) | 0;
+    clearDrones();
+    removeApc();
+    G.inVeh = false;
+    G.piloting = false;
+    for (const u of [...G.friends, ...G.enemies, ...G.corpses]) scene.remove(u.model.root);
+    for (const p of G.pickups) scene.remove(p.g);
+    G.friends = []; G.enemies = []; G.corpses = []; G.pickups = []; G.spawnQueue = [];
+    G.boss = null;
+    if (player.wp) resetLoadout();
+    setVision(0);
+    if (TH !== THEMES[LEVELS[i].theme] || !worldBuilt) {
+      TH = THEMES[LEVELS[i].theme];
+      buildWorld();
+      worldBuilt = true;
+    }
+    applyTheme(TH);
+    menuSeed = Math.random() * 100;
+    menuCamT = 0;
+  }
+
   function updateCamera(dt) {
+    if (G.mode === "menu") return updateMenuCamera(dt);
     const origin = camRayOrigin();
     const cp = Math.cos(player.pitch + recoilKick * 0.5), sp = Math.sin(player.pitch + recoilKick * 0.5);
     const fwd = _v.set(-Math.sin(player.yaw) * cp, sp, -Math.cos(player.yaw) * cp);
@@ -3953,12 +3997,13 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   function menuMove(d) {
     menuFocus = (Math.max(0, menuFocus) + d + menuItems.length) % menuItems.length;
     markFocus();
-    play("reinf", 0.12, 0.05, 1.6);
+    sfx("ui", { vol: 1, gap: 0.03 });
   }
   function menuActivate() {
     const it = menuItems[Math.max(0, menuFocus)];
     if (!it) return;
     if (!SND.fire) loadAudio();
+    sfx("uiSelect", { vol: 1 });
     if (it.pane) {
       if (pane === "levels" && it.pane === "levels") return startSelected();
       return showPane(it.pane);
@@ -4051,6 +4096,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   // ctx: menu | paused | won | lost; info: { head, kicker, title, text, trident }
   function openMenu(ctx, info = {}) {
     if (ctx === "menu") {
+      if (G.mode !== "menu" || !worldBuilt) menuBackdrop();
       G.mode = "menu";
       victoryTune(false);
       const i = (G.nextLevel = PROG.done.length >= LEVELS.length ? clamp(G.nextLevel || 0, 0, LEVELS.length - 1) : firstUnbeaten());
@@ -4099,17 +4145,8 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   });
 
   // victory music (only on the campaign victory screen)
-  let victoryMusic = null;
   function victoryTune(on) {
-    if (on) {
-      if (!victoryMusic) {
-        victoryMusic = new Audio("assets/win.mp3");
-        victoryMusic.loop = true;
-      }
-      victoryMusic.volume = 0.6;
-      victoryMusic.currentTime = 0;
-      victoryMusic.play().catch(() => {});
-    } else if (victoryMusic) victoryMusic.pause();
+    if (window.SFX) SFX.loop(on);
   }
 
   function endGame(won, reason) {
@@ -4131,20 +4168,20 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       saveProg();
       saveStats();
       if (firstVictory) { // every level beaten: the victory screen, with music
-        play("win", 0.7);
+        cue("victory");
         setTimeout(() => {
           openMenu("won", { head: "Campaign complete", kicker: "Every line held · Glory to the defenders", title: "Victory", trident: true, text: `${stats}\n\nAll ${LEVELS.length} missions beaten. Career: ${STATS.kills} kills · ${STATS.tanks} tanks · ${STATS.wavesCleared} waves cleared. Every mission now carries the trident.` });
           victoryTune(true);
         }, 1800);
       } else {
-        play("clear", 0.7);
+        cue("levelClear");
         setTimeout(() => openMenu("won", { head: "Mission complete", kicker: `${LEVEL.name} · The line holds`, title: "Mission Cleared", trident: true, text: `${stats}\n\nNext mission: ${next.name}` }), 1800);
       }
     } else {
       saveProg();
       saveStats();
       G.nextLevel = G.levelIdx;
-      play("empty", 0.7);
+      cue("fail");
       setTimeout(() => openMenu("lost", { head: "Mission failed", kicker: LEVEL.name, title: "Fall Back!", text: `${reason}\n\n${stats}` }), 1500);
     }
   }
@@ -4161,6 +4198,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       buildWorld();
       worldBuilt = true;
     }
+    applyTheme(TH); // undo the menu backdrop's fog / light
     if (player.model) scene.remove(player.model.root); // rebuild: goggles depend on the level
     player.model = addSoldierModel(PLAYER_LOOK);
     resetGame();
@@ -4259,7 +4297,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     if (G.order === o) return;
     G.order = o;
     msg(`SQUAD: ${ORDERS[o].label}`, 1.2);
-    play("reinf", 0.35, 0.2);
+    sfx("radio", { vol: 0.9 });
   }
 
   function resize() {
@@ -4317,7 +4355,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
         player.hp = player.maxHp;
         scene.remove(p.g);
         G.pickups.splice(i, 1);
-        play("heal", 0.6);
+        sfx("heal", { vol: 1 });
         msg("HEALTH RESTORED", 1.2);
       }
     }
@@ -4358,14 +4396,14 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   const startIdx = params.has("level") ? clamp((parseInt(params.get("level"), 10) || 1) - 1, 0, LEVELS.length - 1) : firstUnbeaten();
   G.nextLevel = startIdx;
   let worldBuilt = false;
-  TH = THEMES[LEVELS[startIdx].theme];
-  applyTheme(TH);
-  buildWorld();
-  worldBuilt = true;
   player.model = addSoldierModel(PLAYER_LOOK);
-  // menu backdrop: idle squad on the field
   resize();
-  camera.position.set(0, 3, 30);
+  if (params.has("auto")) { // straight into a level: build that one
+    TH = THEMES[LEVELS[startIdx].theme];
+    applyTheme(TH);
+    buildWorld();
+    worldBuilt = true;
+  } else menuBackdrop(); // main menu: a random level, slowly panned over
   requestAnimationFrame(frame);
   $("loading").classList.add("hidden");
   openMenu("menu");
