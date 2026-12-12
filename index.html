@@ -61,7 +61,10 @@
   #reload { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); font-size: 26px; color: #fde68a; opacity: 0; }
 
   #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
-    background: radial-gradient(ellipse at center, rgba(5,12,30,.55), rgba(0,0,0,.88)); text-align: center; z-index: 5; }
+    background: radial-gradient(ellipse at center, rgba(5,12,30,.55), rgba(0,0,0,.88)); text-align: center; z-index: 5; overflow-y: auto; padding: 16px 0; justify-content: flex-start; }
+  #overlay > :first-child { margin-top: auto; }
+  #overlay > :last-child { margin-bottom: auto; }
+  @media (max-height: 760px) { #overlay h1 { font-size: 64px; } #overlay table { margin: 4px 0 10px; } #overlay p { margin: 2px 0; } }
   #overlay h1 small { display: block; font-size: 0.34em; letter-spacing: 10px; margin-top: 4px; color: #fff; text-shadow: 0 2px 0 #1c4fa0, 0 0 16px rgba(0,0,0,.8); }
   #overlay h1 { font-size: 92px; margin: 0; letter-spacing: 2px; color: #ffe14d; text-shadow: 0 4px 0 #1c4fa0, 0 0 30px rgba(0,0,0,.8); }
   #overlay h2 { font-size: 36px; margin: 4px 0 18px; font-weight: normal; }
@@ -71,6 +74,43 @@
   #overlay td b { color: #fff; background: rgba(255,255,255,.14); border-radius: 4px; padding: 1px 8px; font-weight: 600; }
   #go { font-family: Impact, sans-serif; font-size: 34px; padding: 10px 46px; background: #ffe14d; color: #12234a; border: 0; border-radius: 6px; cursor: pointer; letter-spacing: 1px; user-select: none; }
   #go:hover { background: #fff08a; }
+  /* digital camera views (APC gunner sight, bomber drone) */
+  #cam { position: absolute; inset: 0; pointer-events: none; font-family: Consolas, "Lucida Console", "Courier New", monospace;
+    color: #f2f5f2; font-size: 15px; letter-spacing: 1px; text-shadow: 0 0 2px rgba(0,0,0,.9); }
+  #cam .scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.13) 0 1px, transparent 1px 3px); }
+  #cam.apc .scan { box-shadow: inset 0 0 0 14px #050505, inset 0 0 120px rgba(0,0,0,.75); border-radius: 18px; }
+  #cam .ct { position: absolute; line-height: 1.5; white-space: pre; }
+  #cam.apc .ct { background: rgba(0,0,0,.35); padding: 2px 8px; }
+  #camTL { left: 34px; top: 30px; } #camTR { right: 34px; top: 30px; text-align: right; }
+  #camBL { left: 34px; bottom: 30px; } #camBR { right: 34px; bottom: 30px; text-align: right; }
+  #cam.drone #camTL, #cam.drone #camBL { left: calc(50% - 50vh - 230px); }
+  #cam.drone #camTR, #cam.drone #camBR { right: calc(50% - 50vh - 230px); }
+  @media (max-aspect-ratio: 3/2) { #cam.drone #camTL, #cam.drone #camBL { left: 24px; } #cam.drone #camTR, #cam.drone #camBR { right: 24px; } }
+  #camRetApc { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px 0 0 -130px; display: none; }
+  #cam.apc #camRetApc { display: block; }
+  #camRetDrone { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 2px solid #fff; box-shadow: 0 0 2px #000; display: none; }
+  #cam.drone #camRetDrone { display: block; }
+  #cam .rec { color: #ff4a3d; }
+  #hud.camview .panel:not(#tc), #hud.camview #prompt { display: none; }
+  #hud.camview #tc { top: 34px; width: 300px; }
+
+  /* level select */
+  #levels { display: grid; grid-template-columns: repeat(4, 150px); gap: 14px; margin: 4px 0 8px; }
+  .lv { height: 104px; border-radius: 8px; border: 3px solid rgba(255,255,255,.75); display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 10px; font-size: 24px; letter-spacing: 1px; cursor: pointer; color: #fff; text-shadow: 0 2px 0 #000, 0 0 8px rgba(0,0,0,.8);
+    transition: transform .12s, border-color .12s; position: relative; overflow: hidden; }
+  .lv:hover { transform: translateY(-3px); border-color: #ffe14d; }
+  .lv.cur { border-color: #ffe14d; }
+  .lv.done::after { content: "✓"; position: absolute; right: 8px; top: 4px; font-size: 20px; color: #9ef09e; }
+  .lv.locked { filter: brightness(.3) grayscale(.7); cursor: not-allowed; }
+  .lv.locked:hover { transform: none; border-color: rgba(255,255,255,.75); }
+  .lv-field { background: linear-gradient(#7fb0e0 0 45%, #5d8b3b 45%); }
+  .lv-mud { background: linear-gradient(#8a9298 0 45%, #5a4733 45%); }
+  .lv-night { background: linear-gradient(#0a1428 0 45%, #1d3318 45%); }
+  .lv-snow { background: linear-gradient(#9fb4c8 0 45%, #e4ecf1 45%); }
+  #lvDesc { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 15px; color: #dbe4f3; min-height: 44px; max-width: 640px; margin: 0 0 14px; line-height: 1.45; }
+  #lvWrap.hidden { display: none; }
+
   #loading { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; font-size: 34px; z-index: 9; }
 </style>
 </head>
@@ -91,15 +131,31 @@
       <g stroke="#ff2a1a" stroke-width="1.1"><line x1="-6" y1="20" x2="6" y2="20"/><line x1="-6" y1="32" x2="6" y2="32"/><line x1="-6" y1="45" x2="6" y2="45"/><line x1="-6" y1="59" x2="6" y2="59"/></g>
       <circle r="0.9" fill="#ff2a1a"/>
     </svg>
-    <!-- pistol iron sights: rear notch + front post, mild zoom -->
-    <svg id="sc-pistol" viewBox="0 0 160 100" preserveAspectRatio="xMidYMax slice">
-      <rect x="-20" y="91" width="200" height="12" fill="#0a0a0a"/>
-      <path d="M57 91 L57 68 L72 68 L72 91 Z M88 91 L88 68 L103 68 L103 91 Z" fill="#0a0a0a"/>
-      <rect x="77.2" y="49" width="5.6" height="42" fill="#0a0a0a"/><rect x="78.6" y="51" width="2.8" height="2.8" fill="#f5f5f5"/>
-      <rect x="62" y="70" width="2.4" height="2.4" fill="#f5f5f5"/><rect x="95.6" y="70" width="2.4" height="2.4" fill="#f5f5f5"/>
+    <!-- pistol iron sights: flat-topped rear blades + front post, all tops level with the screen centre (0,0) -->
+    <svg id="sc-pistol" viewBox="-160 -100 320 200" preserveAspectRatio="xMidYMid slice">
+      <path d="M-46 160 L-40 34 L40 34 L46 160 Z" fill="#0b0b0b"/>
+      <path d="M-36 34 L-36 0 L-8 0 L-8 20 L8 20 L8 0 L36 0 L36 34 Z" fill="#0a0a0a"/>
+      <rect x="-4.2" y="0" width="8.4" height="20" fill="#161616"/>
+      <rect x="-1.3" y="1.6" width="2.6" height="2.6" fill="#f5f5f5"/>
+      <rect x="-23.3" y="2.4" width="2.6" height="2.6" fill="#f5f5f5"/><rect x="20.7" y="2.4" width="2.6" height="2.6" fill="#f5f5f5"/>
     </svg>
   </div>
   <div id="nv" class="hidden"></div>
+  <div id="cam" class="hidden">
+    <div class="scan"></div>
+    <svg id="camRetApc" viewBox="-130 -130 260 260">
+      <g stroke="#fff" stroke-width="1.6" fill="none">
+        <line x1="-70" y1="0" x2="-12" y2="0"/><line x1="12" y1="0" x2="70" y2="0"/>
+        <line x1="0" y1="-70" x2="0" y2="-12"/><line x1="0" y1="12" x2="0" y2="70"/>
+        <path d="M-110 -80 L-110 -110 L-80 -110 M80 -110 L110 -110 L110 -80 M110 80 L110 110 L80 110 M-80 110 L-110 110 L-110 80"/>
+        <line x1="-6" y1="28" x2="6" y2="28"/><line x1="-6" y1="44" x2="6" y2="44"/><line x1="-6" y1="60" x2="6" y2="60"/>
+      </g>
+      <circle r="1.8" fill="#fff"/>
+    </svg>
+    <div id="camRetDrone"></div>
+    <div class="ct" id="camTL"></div><div class="ct" id="camTR"></div>
+    <div class="ct" id="camBL"></div><div class="ct" id="camBR"></div>
+  </div>
   <div id="crosshair"></div>
   <div id="hit"></div>
   <div id="msg"></div>
@@ -141,6 +197,10 @@
     <tr><td><b>N</b> start wave early</td><td><b>H</b> view · <b>B</b> night vision</td><td><b>P</b> / <b>Esc</b> pause</td></tr>
     <tr><td colspan="3">🎮 Xbox: <b>LS</b> move · <b>RS</b> aim · <b>RT</b> fire · <b>LT</b> aim · <b>A</b> use · <b>B</b> shovel · <b>X</b> reload · <b>Y</b> swap weapon · <b>LB</b> mine · <b>RB</b> grenade · <b>D-pad</b> ↑ strike drone ↓ start wave ← squad order → night vision · <b>Back</b> bomber · <b>Start</b> pause</td></tr>
   </table>
+  <div id="lvWrap">
+    <div id="levels"></div>
+    <div id="lvDesc">Pick a level. Clear a level to unlock the next one.</div>
+  </div>
   <button id="go">START</button>
 </div>
 <div id="loading">Loading…</div>

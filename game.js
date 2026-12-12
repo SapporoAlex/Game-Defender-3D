@@ -26,30 +26,33 @@
 
   const LEVELS = [
     {
-      name: "Level 1 — Field", theme: "field", lineHp: 20, squadStart: 5, reinforcements: 2, vehicle: null, drones: false, bossName: "THE WASHING MACHINE TANK",
+      name: "Level 1 — Field", short: "Field", theme: "field", lineHp: 20, squadStart: 2, maxSquad: 2, reinforcements: 1, vehicle: null, drones: false, bossName: "THE WASHING MACHINE TANK",
+      desc: "Daylight farmland with ruins, ridges and tall grass. Riflemen, knife runners, heavies and enemy tanks. You and 2 squadmates, rifle, pistol, grenades and mines. Boss: the Washing Machine Tank.",
       waves: [
         { rifle: 8 },
-        { rifle: 10, runner: 4 },
-        { rifle: 12, runner: 6, heavy: 1 },
-        { rifle: 12, runner: 8, heavy: 2 },
-        { rifle: 14, runner: 8, heavy: 3 }
+        { rifle: 10, runner: 4, tankE: 1 },
+        { rifle: 12, runner: 6, heavy: 1, tankE: 1 },
+        { rifle: 12, runner: 8, heavy: 2, tankE: 2 },
+        { rifle: 14, runner: 8, heavy: 3, tankE: 2 }
       ],
       boss: { commander: 1, rifle: 8, heavy: 1 }
     },
     {
-      name: "Level 2 — Mud", theme: "mud", lineHp: 25, squadStart: 6, reinforcements: 2, vehicle: "apc", drones: false, bossName: "THE WARLORD — INFANTRY TANK",
+      name: "Level 2 — Mud", short: "Mud", theme: "mud", lineHp: 25, squadStart: 2, maxSquad: 2, reinforcements: 1, vehicle: "apc", drones: false, bossName: "THE WARLORD — INFANTRY TANK",
+      desc: "Rain-soaked, cratered mud. RPG teams and enemy tanks in most waves. You get a Bradley APC with a 25mm gun and a digital gunner sight. 2 squadmates. Boss: the Warlord infantry tank.",
       waves: [
-        { rifle: 10, runner: 4 },
-        { rifle: 12, runner: 6, rpg: 2 },
-        { rifle: 12, runner: 8, heavy: 2 },
-        { rifle: 14, runner: 6, heavy: 2, rpg: 4 },
-        { rifle: 16, runner: 10, heavy: 3, rpg: 4 },
-        { rifle: 16, runner: 10, heavy: 4, rpg: 6 }
+        { rifle: 10, runner: 4, tankE: 1 },
+        { rifle: 12, runner: 6, rpg: 2, tankE: 1 },
+        { rifle: 12, runner: 8, heavy: 2, tankE: 2 },
+        { rifle: 14, runner: 6, heavy: 2, rpg: 4, tankE: 2 },
+        { rifle: 16, runner: 10, heavy: 3, rpg: 4, tankE: 3 },
+        { rifle: 16, runner: 10, heavy: 4, rpg: 6, tankE: 3 }
       ],
       boss: { warlord: 1, rifle: 10, heavy: 2, rpg: 4 }
     },
     {
-      name: "Level 3 — Night Raid", theme: "night", night: true, lineHp: 30, squadStart: 8, reinforcements: 3, vehicle: null, drones: true, bossName: "SNIPERS",
+      name: "Level 3 — Night Raid", short: "Night Raid", theme: "night", night: true, lineHp: 30, squadStart: 2, maxSquad: 2, reinforcements: 1, vehicle: null, drones: true, bossName: "SNIPERS",
+      desc: "Pitch-black field with tall grass. Night vision goggles, strike drones and a bomber drone. 2 squadmates. Final wave: six snipers hunting for a clear shot while knife runners keep charging.",
       waves: [
         { rifle: 10, runner: 5 },
         { rifle: 12, runner: 6, heavy: 1 },
@@ -60,38 +63,42 @@
       boss: { sniper: 6 } // the boss: six snipers, two at a time
     },
     {
-      name: "Level 4 — Snow", theme: "snow", lineHp: 30, squadStart: 6, reinforcements: 2, vehicle: "tank", drones: true, enemyDrones: true, bossName: "THE TERMINATOR",
+      name: "Level 4 — Snow", short: "Snow", theme: "snow", lineHp: 30, squadStart: 6, reinforcements: 2, vehicle: "tank", drones: true, enemyDrones: true, bossName: "THE TERMINATOR",
+      desc: "Frozen field in falling snow. Enemy tank columns and kamikaze drones. You get a main battle tank, strike drones, a bomber drone and a full squad. Boss: the Terminator.",
+      // vehicle counts are not multiplied by ENEMY_MULT (these were doubled to keep the old totals)
       waves: [
         { rifle: 12, runner: 6, heavy: 1 },
         { rifle: 12, runner: 6, rpg: 4, heavy: 2 },
-        { rifle: 10, rpg: 4, heavy: 2, tankE: 1 },
-        { rifle: 14, runner: 8, rpg: 4, tankE: 2 },
-        { rifle: 14, runner: 8, heavy: 4, rpg: 6, tankE: 2 },
-        { rifle: 16, runner: 10, heavy: 4, rpg: 6, tankE: 3 }
+        { rifle: 10, rpg: 4, heavy: 2, tankE: 2 },
+        { rifle: 14, runner: 8, rpg: 4, tankE: 4 },
+        { rifle: 14, runner: 8, heavy: 4, rpg: 6, tankE: 4 },
+        { rifle: 16, runner: 10, heavy: 4, rpg: 6, tankE: 6 }
       ],
-      boss: { overlord: 1, tankE: 2, rifle: 10, heavy: 3, rpg: 4 }
+      boss: { overlord: 1, tankE: 4, rifle: 10, heavy: 3, rpg: 4 }
     }
   ];
   let LEVEL = LEVELS[0];
 
   const THEMES = {
     field: {
-      fog: 0xc9dcec, fogN: 90, fogF: 340, skyTop: 0x3f78c4, hemiSky: 0xdbeaff, hemiGround: 0x586b3a, hemiI: 0.9, sunC: 0xfff0d0, sunI: 2.0, exposure: 1.05,
+      fog: 0xc9dcec, fogN: 45, fogF: 170, skyTop: 0x3f78c4, hemiSky: 0xdbeaff, hemiGround: 0x586b3a, hemiI: 0.9, sunC: 0xfff0d0, sunI: 2.0, exposure: 1.05,
       base: "#5d8b3b", speckle: ["#4f7d33", "#6b9a42", "#7aa84a", "#5a8537", "#6f8f3c", "#8aa84f", "#486f2e"], flowers: true,
-      trees: 150, leaf1: 0x2f5f2a, leaf2: 0x3a7032, hill1: 0x587a45, hill2: 0x4c6e3d, rain: false, mud: false
+      trees: 150, leaf1: 0x2f5f2a, leaf2: 0x3a7032, hill1: 0x587a45, hill2: 0x4c6e3d, rain: false, mud: false,
+      tallGrass: ["#6f8f34", "#86a443", "#9bb252", "#5c7c2c"]
     },
     mud: {
-      fog: 0x8d958f, fogN: 40, fogF: 240, skyTop: 0x59636c, hemiSky: 0x9aa3a8, hemiGround: 0x4a3f30, hemiI: 0.85, sunC: 0xd8d0c0, sunI: 1.15, exposure: 1.0,
+      fog: 0x8d958f, fogN: 20, fogF: 120, skyTop: 0x59636c, hemiSky: 0x9aa3a8, hemiGround: 0x4a3f30, hemiI: 0.85, sunC: 0xd8d0c0, sunI: 1.15, exposure: 1.0,
       base: "#5a4733", speckle: ["#4a3a29", "#6b5640", "#3e3022", "#7a6446", "#52402c", "#5f5a3a", "#55623a"], flowers: false,
       trees: 60, leaf1: 0x3b4a2a, leaf2: 0x44532f, hill1: 0x4a5240, hill2: 0x3e4538, rain: true, mud: true
     },
     night: {
-      fog: 0x04070c, fogN: 6, fogF: 105, skyTop: 0x02050c, hemiSky: 0x16213a, hemiGround: 0x070a06, hemiI: 0.13, sunC: 0x7a93d0, sunI: 0.16, exposure: 1.0,
+      fog: 0x04070c, fogN: 3, fogF: 55, skyTop: 0x02050c, hemiSky: 0x16213a, hemiGround: 0x070a06, hemiI: 0.13, sunC: 0x7a93d0, sunI: 0.16, exposure: 1.0,
       base: "#2f4d26", speckle: ["#27421f", "#35582b", "#1f361a", "#3b5e2e", "#2c4a22", "#44603a"], flowers: false,
-      trees: 130, leaf1: 0x1b3a20, leaf2: 0x1f4025, hill1: 0x182818, hill2: 0x142214, rain: false, mud: false, night: true
+      trees: 130, leaf1: 0x1b3a20, leaf2: 0x1f4025, hill1: 0x182818, hill2: 0x142214, rain: false, mud: false, night: true,
+      tallGrass: ["#2c4a20", "#3a5a2a", "#254018", "#46663a"]
     },
     snow: {
-      fog: 0xdde6ee, fogN: 35, fogF: 250, skyTop: 0x7e97b2, hemiSky: 0xe8f0ff, hemiGround: 0x9aa8b4, hemiI: 1.0, sunC: 0xe6efff, sunI: 1.5, exposure: 0.95,
+      fog: 0xdde6ee, fogN: 18, fogF: 125, skyTop: 0x7e97b2, hemiSky: 0xe8f0ff, hemiGround: 0x9aa8b4, hemiI: 1.0, sunC: 0xe6efff, sunI: 1.5, exposure: 0.95,
       base: "#e4ecf1", speckle: ["#d6e2ea", "#f4f8fb", "#c9d8e2", "#ffffff", "#bfd0dc", "#dfe9f0"], flowers: false,
       trees: 110, leaf1: 0x27443a, leaf2: 0xe9f1f5, hill1: 0xcfd9e1, hill2: 0xb9c6d1, rain: false, snow: true, mud: false
     }
@@ -254,8 +261,8 @@
     TH = th;
     const nv = nvOn && th.night;
     scene.fog.color.setHex(nv ? 0x071a0a : th.fog);
-    scene.fog.near = nv ? 25 : th.fogN;
-    scene.fog.far = nv ? 330 : th.fogF;
+    scene.fog.near = nv ? 12 : th.fogN;
+    scene.fog.far = nv ? 165 : th.fogF;
     paintSky(nv ? 0x0b2a10 : th.skyTop, nv ? 0x0d3314 : th.fog);
     hemi.color.setHex(nv ? 0xffffff : th.hemiSky);
     hemi.groundColor.setHex(nv ? 0x9a9a9a : th.hemiGround);
@@ -296,7 +303,7 @@
     on = !!on && !!LEVEL.night;
     if (on === nvOn) return;
     nvOn = on;
-    canvas.style.filter = on ? NV_FILTER : "";
+    syncFilter();
     $("nv").classList.toggle("hidden", !on);
     applyTheme(TH);
     for (const e of G.enemies) applyGlow(e, on);
@@ -491,7 +498,24 @@
   const GX0 = -100, GX1 = 100, GZ0 = -330, GZ1 = 70, GS = 1;
   const GW = (GX1 - GX0) / GS + 1, GH = (GZ1 - GZ0) / GS + 1;
   const HM = new Float32Array(GW * GH);
+  const CV = new Float32Array(GW * GH); // how deeply each grid point was dug out (trenches / craters) — drawn as dirt
   const TERR = { craters: [] };
+  // walkable raised surfaces (building floors, stair ramps): {minx,maxx,minz,maxz,y} or ramp {.., z0,z1,y0,y1}
+  const surfaces = [];
+  function surfaceY(s, z) {
+    if (s.ramp) return s.y0 + (s.y1 - s.y0) * clamp((z - s.z0) / (s.z1 - s.z0), 0, 1);
+    return s.y;
+  }
+  // highest walkable height at (x,z) that a unit whose feet are at `cur` can step onto
+  function groundY(x, z, cur = -99) {
+    let g = terrainY(x, z);
+    for (const s of surfaces) {
+      if (x < s.minx || x > s.maxx || z < s.minz || z > s.maxz) continue;
+      const y = surfaceY(s, z);
+      if (y > g && y <= cur + (s.ramp ? 1.0 : 0.6)) g = y; // stairs can be stepped onto from the side too
+    }
+    return g;
+  }
   const sstep = (a, b, v) => {
     const t = clamp((v - a) / (b - a), 0, 1);
     return t * t * (3 - 2 * t);
@@ -503,8 +527,11 @@
     return HM[i] * (1 - tx) * (1 - tz) + HM[i + 1] * tx * (1 - tz) + HM[i + GW] * (1 - tx) * tz + HM[i + GW + 1] * tx * tz;
   }
   function genTerrain() {
-    const hills = [], craters = [], trenches = [];
+    const hills = [], craters = [], trenches = [], ridges = [];
     for (let i = 0; i < 16; i++) hills.push({ x: rnd(-90, 90), z: rnd(-300, -10), r: rnd(8, 18), h: rnd(0.8, 2.2) });
+    for (let i = 0; i < 18; i++) hills.push({ x: rnd(-90, 90), z: rnd(-300, -20), r: rnd(14, 28), h: rnd(2.0, 4.2) }); // big rolling hills
+    // low ridges running across the field: they break the long sight lines so enemies appear over the crest
+    for (const z0 of [-38, -84, -132, -190]) ridges.push({ z0, h: rnd(1.6, 2.4), w: rnd(4.5, 7), f: rnd(0.03, 0.06), ph: rnd(0, 6.28), a: rnd(3, 7) });
     for (let i = 0; i < 38; i++) craters.push({ x: rnd(-88, 88), z: rnd(-300, -6), r: rnd(2, 4.6), d: rnd(0.5, 1.3) });
     for (const z0 of [-16, -66, -118, -176]) trenches.push({ z0, a: rnd(2, 4.5), f: rnd(0.04, 0.08), ph: rnd(0, 6.28), x0: -rnd(55, 75), x1: rnd(55, 75) });
     TERR.craters = craters;
@@ -515,22 +542,32 @@
       for (let gx = 0; gx < GW; gx++) {
         const x = GX0 + gx * GS, z = GZ0 + gz * GS;
         let h = 0.22 * (Math.sin(x * 0.05 + z * 0.031) + Math.sin(x * 0.021 - z * 0.047) * 0.8 + Math.sin(x * 0.11 + z * 0.09) * 0.35);
+        h += 0.9 * (Math.sin(x * 0.018 + z * 0.013 + 1.3) * Math.sin(z * 0.022 - 0.7) + 0.6); // broad undulation
         for (const k of hills) {
           const d2 = ((x - k.x) ** 2 + (z - k.z) ** 2) / (k.r * k.r);
           if (d2 < 1) h += k.h * (1 - d2) * (1 - d2);
         }
+        for (const rg of ridges) {
+          const cz = rg.z0 + rg.a * Math.sin(x * rg.f + rg.ph);
+          const t = (z - cz) / rg.w;
+          h += rg.h * Math.exp(-t * t) * (0.7 + 0.3 * Math.sin(x * 0.09 + rg.ph));
+        }
+        let cv = 0; // dug-out depth
         for (const c of craters) {
           const t = Math.hypot(x - c.x, z - c.z) / c.r;
-          if (t < 1) h -= c.d * (1 - t * t);
+          if (t < 1) { h -= c.d * (1 - t * t); cv += c.d * (1 - t * t); }
           else if (t < 1.4) h += c.d * 0.28 * Math.sin(((t - 1) / 0.4) * Math.PI);
         }
         for (const tr of trenches) {
           const cz = tr.z0 + tr.a * Math.sin(x * tr.f + tr.ph);
           const a = Math.abs(z - cz);
           const ef = sstep(tr.x0, tr.x0 + 10, x) * (1 - sstep(tr.x1 - 10, tr.x1, x));
-          if (a < 1.2) h -= 0.9 * ef;
-          else if (a < 2.3) h -= 0.9 * ef * (1 - sstep(1.2, 2.3, a));
+          let dd = 0;
+          if (a < 1.2) dd = 0.9 * ef;
+          else if (a < 2.3) dd = 0.9 * ef * (1 - sstep(1.2, 2.3, a));
           else if (a < 3.5) h += 0.32 * ef * Math.sin(((a - 2.3) / 1.2) * Math.PI);
+          h -= dd;
+          cv += dd;
         }
         let f = 1 - sstep(-4, 8, z) * 1; // flat near the start / camp
         f = 1 - sstep(-2, 10, z);
@@ -547,6 +584,7 @@
           else if (a < 3.6) tc += 0.3 * ef * Math.sin(((a - 2.4) / 1.2) * Math.PI);
         }
         HM[gz * GW + gx] = h * f + tc;
+        CV[gz * GW + gx] = cv * f + Math.max(0, -tc);
       }
     }
   }
@@ -557,29 +595,171 @@
         const i = gz * GW + gx, x = GX0 + gx * GS, z = GZ0 + gz * GS, h = HM[i];
         pos[i * 3] = x; pos[i * 3 + 1] = h; pos[i * 3 + 2] = z;
         uv[i * 2] = (x + 350) / 700; uv[i * 2 + 1] = (150 - z) / 1100;
-        const k = clamp(1 + h * 0.18, 0.7, 1.1), t = clamp(-h / 0.8, 0, 1); // dirt tint in trenches / craters
-        col[i * 3] = k * (1 - t * 0.38); col[i * 3 + 1] = k * (1 - t * 0.55); col[i * 3 + 2] = k * (1 - t * 0.68);
+        const k = clamp(1 + h * 0.06, 0.85, 1.12), t = clamp(CV[i] / 0.7, 0, 1); // darker down inside trenches / craters
+        col[i * 3] = k * (1 - t * 0.3); col[i * 3 + 1] = k * (1 - t * 0.34); col[i * 3 + 2] = k * (1 - t * 0.38);
       }
     }
-    const idx = [];
+    // quads that are dug out (trench / crater interiors) use a dirt material, the rest the theme ground
+    const idxG = [], idxD = [];
     for (let gz = 0; gz < GH - 1; gz++) for (let gx = 0; gx < GW - 1; gx++) {
       const a = gz * GW + gx, b = a + 1, c = a + GW, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      const dug = (CV[a] + CV[b] + CV[c] + CV[d]) * 0.25 > 0.22;
+      (dug ? idxD : idxG).push(a, c, b, b, c, d);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    g.setIndex(idx);
+    g.setIndex(idxG.concat(idxD));
+    g.addGroup(0, idxG.length, 0);
+    g.addGroup(idxG.length, idxD.length, 1);
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: groundTexture(TH), roughness: 1, vertexColors: true, flatShading: false }));
+    const dirtTex = makeTex("grit", 0x6a4c30);
+    dirtTex.repeat.set(140, 200);
+    const dirt = new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xffffff, roughness: 1, vertexColors: true });
+    const m = new THREE.Mesh(g, [new THREE.MeshStandardMaterial({ map: groundTexture(TH), roughness: 1, vertexColors: true, flatShading: false }), dirt]);
     m.receiveShadow = true;
     m.castShadow = false;
     return m;
   }
 
+  // two-storey ruin: solid ground-floor walls carry a real floor slab; a staircase inside the front-left corner
+  // leads up to it, and the broken upper walls stand on the slab (all of it collides / is walkable)
+  function addRuin2(r) {
+    const g = new THREE.Group();
+    const brick = mat(0x9b6b52, { tex: "brick" }), brick2 = mat(0x8a7f74, { tex: "brick" }), slab = mat(0x7d7d78, { tex: "grit" });
+    const T = 0.5, FL = 3.4, ST = 0.3, FY = FL + ST; // ground storey height, slab thickness, upper floor level
+    const addBox = (sx, sy, sz, m, cx, cy, cz, floor = false) => {
+      g.add(mesh(box(sx, sy, sz), m, cx, cy, cz));
+      covers.push({ minx: cx - sx / 2, maxx: cx + sx / 2, minz: cz - sz / 2, maxz: cz + sz / 2, y0: cy - sy / 2, h: cy + sy / 2, floor });
+    };
+    const walls = [
+      { x0: r.x - r.w / 2, z0: r.z + r.d / 2, len: r.w, ax: "x", door: true },  // front (faces player)
+      { x0: r.x - r.w / 2, z0: r.z - r.d / 2, len: r.w, ax: "x" },
+      { x0: r.x - r.w / 2, z0: r.z - r.d / 2, len: r.d, ax: "z" },
+      { x0: r.x + r.w / 2, z0: r.z - r.d / 2, len: r.d, ax: "z" }
+    ];
+    for (const w of walls) {
+      const n = Math.round(w.len / 1.7), cw = w.len / n;
+      for (let i = 0; i < n; i++) {
+        const mid = i + 0.5, doorGap = w.door && Math.abs(mid - n / 2) < 1.1;
+        const cx = w.ax === "x" ? w.x0 + mid * cw : w.x0, cz = w.ax === "x" ? w.z0 : w.z0 + mid * cw;
+        const sx = w.ax === "x" ? cw + 0.02 : T, sz = w.ax === "x" ? T : cw + 0.02;
+        const m = (i + r.x) % 2 ? brick : brick2;
+        if (doorGap) addBox(sx, FY - 2.4, sz, m, cx, (FY + 2.4) / 2, cz); // lintel over the doorway
+        else if (Math.random() < 0.28) { // window: sill + lintel
+          addBox(sx, 1.0, sz, m, cx, 0.5, cz);
+          addBox(sx, FY - 2.2, sz, m, cx, (FY + 2.2) / 2, cz);
+        } else addBox(sx, FY, sz, m, cx, FY / 2, cz); // full-height wall, flush with the top of the slab
+        // broken upper storey sitting directly on the ground-floor wall
+        if (Math.random() < 0.82) {
+          const h2 = Math.random() < 0.25 ? rnd(0.5, 1.0) : rnd(1.0, 2.6);
+          addBox(sx, h2, sz, brick, cx, FY + h2 / 2, cz);
+        }
+      }
+    }
+    // interior footprint (inner faces of the walls)
+    const ix0 = r.x - r.w / 2 + T / 2, ix1 = r.x + r.w / 2 - T / 2, izb = r.z - r.d / 2 + T / 2, izf = r.z + r.d / 2 - T / 2;
+    // staircase along the left wall, low end at the front, rising toward the back
+    const SW = 1.4, run = 4.6, sz0 = izf - 0.15, sz1 = sz0 - run, sx0 = ix0, sx1 = ix0 + SW;
+    const steps = Math.round(FY / 0.26);
+    for (let i = 0; i < steps; i++) {
+      const top = ((i + 1) * FY) / steps, dz = run / steps;
+      g.add(mesh(box(SW, top, dz + 0.01), slab, (sx0 + sx1) / 2, top / 2, sz0 - (i + 0.5) * dz));
+    }
+    // walking ramp starts at ground level where a soldier can actually stand (wall collision keeps you ~0.5m off it)
+    surfaces.push({ minx: sx0, maxx: sx1, minz: sz1, maxz: izf, ramp: true, z0: izf - 0.6, z1: sz1, y0: 0, y1: FY });
+    // floor slab with a stairwell opening above the stairs
+    const slabs = [
+      [sx1, ix1, izb, izf], // everything right of the stairwell
+      [sx0, sx1, izb, sz1] // behind the top of the stairs
+    ];
+    for (const [a, b, c, d] of slabs) {
+      addBox(b - a, ST, d - c, slab, (a + b) / 2, FY - ST / 2, (c + d) / 2, true); // stops bullets, not walking
+      surfaces.push({ minx: a, maxx: b, minz: c, maxz: d, y: FY });
+    }
+    // the wall tops are walkable too (so you can step to the edge and look out)
+    surfaces.push({ minx: r.x - r.w / 2 - T / 2, maxx: r.x + r.w / 2 + T / 2, minz: r.z - r.d / 2 - T / 2, maxz: izb, y: FY });
+    surfaces.push({ minx: r.x - r.w / 2 - T / 2, maxx: r.x + r.w / 2 + T / 2, minz: izf, maxz: r.z + r.d / 2 + T / 2, y: FY });
+    surfaces.push({ minx: r.x - r.w / 2 - T / 2, maxx: ix0, minz: izb, maxz: izf, y: FY });
+    surfaces.push({ minx: ix1, maxx: r.x + r.w / 2 + T / 2, minz: izb, maxz: izf, y: FY });
+    g.add(mesh(box(r.w - 0.6, 0.06, r.d - 0.6), mat(0x2d2a26), r.x, 0.03, r.z, false)); // scorched floor
+    for (let i = 0; i < 14; i++) { // rubble outside the walls and on the upper floor
+      const s = rnd(0.25, 0.8), a = rnd(0, 6.28), up = i % 3 === 0;
+      const px = up ? rnd(sx1 + 0.5, ix1 - 0.5) : r.x + Math.cos(a) * (r.w / 2 + rnd(0.8, 2)), pz = up ? rnd(izb + 0.5, izf - 0.5) : r.z + Math.sin(a) * (r.d / 2 + rnd(0.8, 2));
+      const rb = mesh(box(s, s * rnd(0.4, 0.8), s), i % 2 ? brick : slab, px, (up ? FY : 0) + s * 0.25, pz);
+      rb.rotation.set(rnd(-0.3, 0.3), rnd(0, 3), rnd(-0.3, 0.3));
+      g.add(rb);
+    }
+    worldGroup.add(g);
+  }
+
+  // patches of waist-high grass (crossed alpha-tested quads, instanced)
+  function grassTexture(cols) {
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 128;
+    const x = c.getContext("2d");
+    for (let i = 0; i < 90; i++) {
+      const bx = Math.random() * 128, h = 70 + Math.random() * 58, lean = (Math.random() - 0.5) * 30, w = 2 + Math.random() * 3;
+      x.fillStyle = cols[(Math.random() * cols.length) | 0];
+      x.beginPath();
+      x.moveTo(bx - w, 128);
+      x.quadraticCurveTo(bx + lean * 0.3, 128 - h * 0.5, bx + lean, 128 - h);
+      x.quadraticCurveTo(bx + lean * 0.3 + w * 0.5, 128 - h * 0.5, bx + w, 128);
+      x.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  function addTallGrass() {
+    const pos = [], uv = [], nrm = [], idx = [];
+    for (let k = 0; k < 3; k++) {
+      const a = (k * Math.PI) / 3, cx = Math.cos(a) * 0.6, cz = Math.sin(a) * 0.6, o = pos.length / 3;
+      pos.push(-cx, 0, -cz, cx, 0, cz, cx, 1, cz, -cx, 1, -cz);
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      for (let i = 0; i < 4; i++) nrm.push(0, 1, 0);
+      idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+    geo.setIndex(idx);
+    const m = new THREE.MeshLambertMaterial({ map: grassTexture(TH.tallGrass), alphaTest: 0.5, side: THREE.DoubleSide });
+    const blocked = (x, z) => {
+      if (z > -4) return true; // keep the camp and squad trenches clear
+      for (const r of RUINS) if (Math.abs(x - r.x) < r.w / 2 + 2 && Math.abs(z - r.z) < r.d / 2 + 2) return true;
+      for (const [cx, cz, w] of COVER_SPOTS) if (Math.abs(x - cx) < w / 2 + 1 && Math.abs(z - cz) < 1.5) return true;
+      return false;
+    };
+    const spots = [];
+    for (let p = 0; p < 26; p++) {
+      const px = rnd(-FIELD_X + 6, FIELD_X - 6), pz = rnd(-175, -10), pr = rnd(4, 9.5);
+      const n = Math.round(pr * pr * 1.6);
+      for (let i = 0; i < n; i++) {
+        const a = rnd(0, 6.28), d = pr * Math.sqrt(Math.random());
+        const x = px + Math.cos(a) * d * 1.3, z = pz + Math.sin(a) * d;
+        if (!blocked(x, z)) spots.push([x, z]);
+      }
+    }
+    const inst = new THREE.InstancedMesh(geo, m, spots.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+    spots.forEach(([x, z], i) => {
+      const s = rnd(0.85, 1.15);
+      q.setFromAxisAngle(up, rnd(0, 6.28));
+      sc.set(rnd(0.9, 1.3), s, rnd(0.9, 1.3));
+      ps.set(x, terrainY(x, z) - 0.05, z);
+      inst.setMatrixAt(i, m4.compose(ps, q, sc));
+      inst.setColorAt(i, col.setScalar(rnd(0.8, 1.1)));
+    });
+    inst.receiveShadow = true;
+    worldGroup.add(inst);
+  }
+
   // ruined buildings (ground-floor walls collide; upper storeys are visual)
   function addRuin(r) {
+    if (r.floors === 2) return addRuin2(r);
     const g = new THREE.Group();
     const brick = mat(0x9b6b52, { tex: "brick" }), brick2 = mat(0x8a7f74, { tex: "brick" }), slab = mat(0x7d7d78, { tex: "grit" });
     const T = 0.5, tall = r.floors === 2 ? 3.4 : 3.0;
@@ -643,19 +823,23 @@
   function buildWorld() {
     while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
     covers.length = 0;
-    // ground
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 1100), new THREE.MeshStandardMaterial({ map: groundTexture(TH), roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, -0.04, -400);
-    ground.receiveShadow = true;
-    worldGroup.add(ground);
+    surfaces.length = 0;
+    // far ground: a frame around the terrain mesh (it used to be one big plane lying over the trenches)
+    const groundMat = new THREE.MeshStandardMaterial({ map: groundTexture(TH), roughness: 1 });
+    const gTex = groundMat.map;
+    gTex.repeat.set(1, 1);
+    for (const [x0, x1, z0, z1] of [[-350, 350, -950, GZ0], [-350, 350, GZ1, 150], [-350, GX0, GZ0, GZ1], [GX1, 350, GZ0, GZ1]]) {
+      const pg = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
+      const uvA = pg.attributes.uv; // keep the same texel density as the old 700x1100 plane
+      for (let i = 0; i < uvA.count; i++) uvA.setXY(i, ((x0 + uvA.getX(i) * (x1 - x0)) + 350) / 10, ((150 - z1) + uvA.getY(i) * (z1 - z0)) / 11);
+      const gp = new THREE.Mesh(pg, groundMat);
+      gp.rotation.x = -Math.PI / 2;
+      gp.position.set((x0 + x1) / 2, -0.04, (z0 + z1) / 2);
+      gp.receiveShadow = true;
+      worldGroup.add(gp);
+    }
     genTerrain();
     worldGroup.add(buildTerrainMesh());
-
-    // trench / dirt strip in front of the line
-    const trench = mesh(new THREE.PlaneGeometry(FIELD_X * 2 + 30, 5), new THREE.MeshStandardMaterial({ color: 0x4a3a28, roughness: 1 }), 0, 0.03, LINE_Z - 4, false);
-    trench.rotation.x = -Math.PI / 2;
-    worldGroup.add(trench);
 
     // defence line wall + floodlight posts
     for (let x = -FIELD_X - 10; x < FIELD_X + 10; x += 6) {
@@ -698,6 +882,7 @@
     // cover in the field
     for (const [x, z, w] of COVER_SPOTS) addCover(x, z, w);
     for (const r of RUINS) addRuin(r);
+    if (TH.tallGrass) addTallGrass();
 
     // ammo crates at the start position (press E / A nearby to resupply)
     for (const c of CRATES) {
@@ -990,10 +1175,24 @@
     root.add(hull);
     // lower hull + sloped glacis plate + angular upper hull
     hull.add(mesh(box(3.0, 0.8, 6.4), olive, 0, 0.95, 0));
-    const glacis = mesh(box(2.9, 0.18, 2.3), tan, 0, 1.28, -3.2);
-    glacis.rotation.x = 0.62;
-    hull.add(glacis);
+    // solid front hull: sloped glacis running from the nose up to deck height, filled all the way back
+    // under the turret so there is no gap between the hull and the turret base
+    {
+      const sh = new THREE.Shape(); // profile in (forward distance, height); extruded across the width
+      sh.moveTo(3.75, 0.62);
+      sh.lineTo(3.75, 0.95);
+      sh.lineTo(2.25, 2.08);
+      sh.lineTo(0.6, 2.08);
+      sh.lineTo(0.6, 0.62);
+      sh.closePath();
+      const fg = new THREE.ExtrudeGeometry(sh, { depth: 2.9, bevelEnabled: false });
+      fg.rotateY(Math.PI / 2); // shape x -> -z (forward), extrusion -> +x
+      fg.translate(-1.45, 0, 0);
+      hull.add(mesh(fg, tan));
+    }
     hull.add(mesh(box(2.8, 0.2, 0.35), dark, 0, 0.62, -3.75)); // lower nose plate
+    hull.add(mesh(box(0.5, 0.08, 0.35), black, -0.85, 2.12, -1.9)); // driver's hatch
+    for (const sx of [-0.6, -1.1]) hull.add(mesh(box(0.16, 0.1, 0.12), black, sx, 2.13, -2.2)); // vision blocks
     hull.add(mesh(box(2.9, 0.75, 3.7), tan, 0, 1.7, 1.25)); // troop compartment
     for (const sx of [-1, 1]) { // sloped side plates on the upper hull
       const pl = mesh(box(0.14, 0.7, 3.5), olive, sx * 1.52, 1.62, 1.25);
@@ -1161,7 +1360,7 @@
     G.apcHeat = 0;
     player.yaw = apc.yaw;
     mouse.fire = false;
-    msg(apc.kind === "tank" ? "TANK: W/S drive · A/D steer · Click = CANNON · Right-click = MG" : "APC: W/S drive · A/D steer · Click = MG", 3);
+    msg(apc.kind === "tank" ? "TANK: W/S drive · A/D steer · Click = CANNON · Right-click = MG" : "APC: W/S drive · A/D steer · Click = 25mm · Right-click = gunner sight", 3);
   }
   function exitVehicle() {
     G.inVeh = false;
@@ -1424,7 +1623,7 @@
     mk.renderOrder = 10;
     scene.add(mk);
     pilot = { x: player.x, y: 48, z: player.z - 20, vx: 0, vz: 0, battery: 30, bombs: 8, bombCd: 0, model: buildDrone(0xffd500, 1.1), marker: mk };
-    msg("BOMBER: WASD fly · Space/Shift altitude · Click drops a bomb on the ring · F recall", 3.5);
+    msg("BOMBER: WASD fly · Space/Shift altitude · Click drops a bomb on the square · F recall", 3.5);
   }
   function endPilot(text) {
     if (pilot) { scene.remove(pilot.model.root); scene.remove(pilot.marker); }
@@ -1466,6 +1665,8 @@
     if (mouse.fire && pilot.bombCd <= 0 && pilot.bombs > 0) dropBomb();
     const m = pilot.model;
     m.root.position.set(pilot.x, pilot.y, pilot.z);
+    m.root.visible = false; // the camera is under the drone
+    pilot.marker.visible = false; // the square reticle marks the drop point
     m.root.rotation.y = player.yaw;
     m.root.rotation.x = -(mx || mz ? 0.25 : 0);
     pilot.marker.position.set(pilot.x, terrainY(pilot.x, pilot.z) + 0.3, pilot.z);
@@ -1601,7 +1802,7 @@
     const files = {
       fire: "fire.mp3", boom: "explosion.mp3", hurt: "damage.mp3", death: "death.mp3", heal: "health.mp3",
       clear: "clear.mp3", wave: "level up.mp3", empty: "ammo out.mp3", boss: "b1e.mp3", bossDie: "b1d.mp3",
-      win: "win.mp3", boss2: "b2e.mp3", bossDie2: "b2d.mp3", music: "Alpha Mission - Jimena Contreras.mp3", reinf: "ammo.mp3"
+      win: "win.mp3", boss2: "b2e.mp3", bossDie2: "b2d.mp3", reinf: "ammo.mp3", efire: "fire.mp3"
     };
     for (const [k, f] of Object.entries(files)) {
       const a = new Audio(encodeURI("assets/" + f));
@@ -1609,26 +1810,29 @@
       SND[k] = a;
     }
   }
-  function play(name, vol = 1, gap = 0.05) {
+  let sndActive = 0;
+  function play(name, vol = 1, gap = 0.05, rate = 1) {
     const a = SND[name];
-    if (!a) return;
+    if (!a || sndActive > 28) return;
     const now = performance.now() / 1000;
     if (now - (sndLast[name] || 0) < gap) return;
     sndLast[name] = now;
     const c = a.cloneNode();
     c.volume = clamp(vol, 0, 1);
-    c.play().catch(() => {});
-  }
-  function music(on) {
-    const m = SND.music;
-    if (!m) return;
-    m.loop = true;
-    m.volume = 0.12;
-    if (on) m.play().catch(() => {});
-    else {
-      m.pause();
-      m.currentTime = 0;
+    if (rate !== 1) {
+      c.preservesPitch = false;
+      c.playbackRate = rate;
     }
+    sndActive++;
+    const done = () => { sndActive = Math.max(0, sndActive - 1); c.onended = c.onerror = null; };
+    c.onended = c.onerror = done;
+    c.play().catch(done);
+  }
+  // enemy gunfire: loudness falls off linearly with distance from the player
+  function playAt(src, vol, rate = 1, maxD = 230) {
+    const d = Math.hypot(src.x - player.x, src.z - player.z);
+    const v = vol * clamp(1 - d / maxD, 0, 1);
+    if (v > 0.015) play("efire", v, 0.035, rate);
   }
 
   // --------------------------------------------------------------- particles
@@ -1720,7 +1924,7 @@
     let tmin = 0, tmax = maxT;
     const slabs = [
       [ox, dx, c.minx, c.maxx],
-      [oy, dy, 0, c.h],
+      [oy, dy, c.y0 || 0, c.h],
       [oz, dz, c.minz, c.maxz]
     ];
     for (const [o, d, lo, hi] of slabs) {
@@ -2114,7 +2318,6 @@
       eyes.visible = false;
       model.body.add(eyes);
       u.eyes = eyes;
-      u.holdZ = rnd(-112, -88);
       u.cd = rnd(3, 8);
     }
     G.enemies.push(u);
@@ -2134,7 +2337,7 @@
     const isBoss = i >= LEVEL.waves.length;
     const spec = isBoss ? LEVEL.boss : LEVEL.waves[i];
     const q = [];
-    for (const [type, n] of Object.entries(spec)) for (let k = 0; k < (ENEMY_TYPES[type].boss || ENEMY_TYPES[type].noMult ? n : n * ENEMY_MULT); k++) q.push(type);
+    for (const [type, n] of Object.entries(spec)) for (let k = 0; k < (ENEMY_TYPES[type].boss || ENEMY_TYPES[type].noMult || ENEMY_TYPES[type].vehicle ? n : n * ENEMY_MULT); k++) q.push(type);
     // shuffle; commander always first
     q.sort(() => Math.random() - 0.5);
     const ci = q.findIndex((t) => ENEMY_TYPES[t].boss);
@@ -2189,7 +2392,7 @@
       G.timer = PREP;
       msg(G.waveIdx === LEVEL.waves.length - 1 ? "FINAL ASSAULT INCOMING — PREPARE" : `WAVE CLEARED — ${PREP}s TO PREPARE`, 3);
       // reinforcements, repairs, medkit
-      const add = Math.min(LEVEL.reinforcements, MAX_SQUAD - G.friends.length);
+      const add = Math.max(0, Math.min(LEVEL.reinforcements, (LEVEL.maxSquad || MAX_SQUAD) - G.friends.length));
       for (let i = 0; i < add; i++) spawnFriend(rnd(-20, 20), LINE_Z + 6);
       if (add > 0) play("reinf", 0.6);
       for (const f of G.friends) f.hp = Math.min(f.maxHp, f.hp + 35);
@@ -2221,7 +2424,9 @@
 
   // -------------------------------------------------------------- collisions
   function pushOutCovers(u) {
+    const feet = u.gy || 0, head = feet + (u.h || 1.85);
     for (const c of covers) {
+      if (c.floor || feet >= c.h - 0.4 || head <= (c.y0 || 0)) continue; // standing on top of it / walking underneath it
       const px = clamp(u.x, c.minx, c.maxx), pz = clamp(u.z, c.minz, c.maxz);
       let dx = u.x - px, dz = u.z - pz;
       const d2 = dx * dx + dz * dz;
@@ -2266,7 +2471,9 @@
   // ------------------------------------------------------------- unit models
   function poseUnit(u, dt, moving) {
     const m = u.model;
-    u.gy = terrainY(u.x, u.z);
+    const tgt = u.def && u.def.vehicle ? terrainY(u.x, u.z) : groundY(u.x, u.z, u.gy === undefined ? -99 : u.gy);
+    if (u.gy === undefined || tgt >= u.gy - 0.35) { u.gy = tgt; u.vy = 0; } // walk / step / follow slopes
+    else { u.vy = (u.vy || 0) + 22 * dt; u.gy = Math.max(tgt, u.gy - u.vy * dt); } // dropped off a ledge
     if (u.alive) {
       u.walk += dt * (u.speed * 2.2);
       const sw = moving ? Math.sin(u.walk) * 0.75 : 0;
@@ -2504,7 +2711,7 @@
         if (u.cd <= 0) {
           u.cd = def.rate * rnd(0.8, 1.4);
           aimAt(u, u.target, def.spread * (moving ? 1.5 : 1), def.dmg);
-          play("fire", u.def.boss ? 0.35 : 0.12, 0.09);
+          playAt(u, def.boss ? 0.85 : def.rocket ? 0.65 : 0.45, def.rocket || def.vehicle ? 0.6 : rnd(0.85, 1.0));
         }
       } else {
         u.yaw = lerpAngle(u.yaw, Math.atan2(-(tx - u.x), -(tz - u.z)), Math.min(1, dt * 6));
@@ -2517,34 +2724,70 @@
     poseUnit(u, dt, moving);
   }
 
-  // snipers: creep to a hide far from the line, then take one deadly shot every 10-20 seconds
+  // snipers: keep advancing until they have a clear line of sight to you or a squadmate, then hold and
+  // take one deadly shot every 10-20 seconds; if the target breaks line of sight they move on again
+  function sniperShot(u) {
+    const ox = u.x, oy = (u.gy || 0) + 1.5, oz = u.z;
+    let best = null, bd = 1e9;
+    for (const t of enemyTargets()) {
+      const dx = t.x - ox, dz = t.z - oz, d = Math.hypot(dx, dz);
+      if (d > u.def.range || d >= bd) continue;
+      const dy = (t.gy || 0) + 1.2 - oy, len = Math.hypot(dx, dy, dz) || 1;
+      if (castRay(ox, oy, oz, dx / len, dy / len, dz / len, len + 2, [t]).kind === "unit") {
+        best = t;
+        bd = d;
+      }
+    }
+    return best;
+  }
   function updateSniper(u, dt) {
     const def = u.def;
     let moving = false;
-    if (u.z < u.holdZ) {
-      u.speed = enemyMove(u, u.laneX, u.holdZ + 20, def.speed, dt);
+    u.losT = (u.losT || 0) - dt;
+    if (u.losT <= 0) {
+      u.losT = 0.5;
+      const had = u.shotTarget;
+      u.shotTarget = sniperShot(u);
+      if (u.shotTarget && !had) u.cd = Math.max(u.cd, 2); // a moment to settle before the first shot
+    }
+    if (u.shotTarget && !u.shotTarget.alive) u.shotTarget = null;
+    u.cd -= dt;
+    if (!u.shotTarget && u.z < LINE_Z - 28) {
+      u.speed = enemyMove(u, u.laneX, LINE_Z, def.speed, dt);
       moving = true;
-      u.yaw = lerpAngle(u.yaw, Math.atan2(-(u.laneX - u.x), -(u.holdZ - u.z)), Math.min(1, dt * 5));
+      u.yaw = lerpAngle(u.yaw, Math.atan2(-(u.laneX - u.x), -(LINE_Z - u.z)), Math.min(1, dt * 5));
     } else {
       u.speed = 0;
-      u.cd -= dt;
-      if (u.target) {
-        const want = Math.atan2(-(u.target.x - u.x), -(u.target.z - u.z));
+      const t = u.shotTarget || u.target;
+      if (t) {
+        const want = Math.atan2(-(t.x - u.x), -(t.z - u.z));
         u.yaw = lerpAngle(u.yaw, want, Math.min(1, dt * 4));
-        if (u.cd <= 0) {
-          u.cd = rnd(10, 20);
-          u.model.muzzle.getWorldPosition(_mz);
-          const ox = u.x, oy = (u.gy || 0) + 1.5, oz = u.z;
-          const tx = u.target.x, ty = (u.target.gy || 0) + 1.2, tz = u.target.z;
-          const dx = tx - ox, dy = ty - oy, dz = tz - oz, len = Math.hypot(dx, dy, dz) || 1;
-          fireShot(u, ox, oy, oz, dx / len, dy / len, dz / len, 0.0025, def.dmg, _mz.clone(), 320);
-          flashAt(_mz, 0.5);
-          play("fire", 0.55, 0.3);
-        }
+      }
+      if (u.shotTarget && u.cd <= 0) {
+        u.cd = rnd(10, 20);
+        u.model.muzzle.getWorldPosition(_mz);
+        const ox = u.x, oy = (u.gy || 0) + 1.5, oz = u.z;
+        const tx = u.shotTarget.x, ty = (u.shotTarget.gy || 0) + 1.2, tz = u.shotTarget.z;
+        const dx = tx - ox, dy = ty - oy, dz = tz - oz, len = Math.hypot(dx, dy, dz) || 1;
+        fireShot(u, ox, oy, oz, dx / len, dy / len, dz / len, 0.0025, def.dmg, _mz.clone(), 320);
+        flashAt(_mz, 0.5);
+        playAt(u, 1.0, 0.75, 340);
       }
     }
     pushOutCovers(u);
     poseUnit(u, dt, moving);
+  }
+
+  // while any sniper is still out there, knife runners keep pouring in
+  function updateSniperEscort(dt) {
+    if (!LEVEL.boss.sniper || !G.bossSpawned || G.waveIdx < LEVEL.waves.length) return;
+    const left = G.enemies.filter((e) => e.def.sniper).length + G.spawnQueue.filter((t) => t === "sniper").length;
+    if (left <= 0) return;
+    G.escortT = (G.escortT === undefined ? 4 : G.escortT) - dt;
+    if (G.escortT > 0) return;
+    G.escortT = rnd(4, 6.5);
+    const n = 3 + ((Math.random() * 3) | 0), cx = rnd(-FIELD_X + 15, FIELD_X - 15);
+    for (let k = 0; k < n; k++) spawnEnemy("runner", clamp(cx + rnd(-14, 14), -FIELD_X + 3, FIELD_X - 3), rnd(SPAWN_Z[1], SPAWN_Z[0]) + 40);
   }
 
   // soldiers riding on the Level 2 boss tank each pick targets and shoot independently
@@ -2569,7 +2812,7 @@
       const ty = (r.target.gy || 0) + 1.25 * (r.target.def ? r.target.def.scale : 1);
       const dx = r.target.x - _rw.x, dy = ty - oy, dz = r.target.z - _rw.z, len = Math.hypot(dx, dy, dz) || 1;
       fireShot(u, _rw.x, oy, _rw.z, dx / len, dy / len, dz / len, 0.05 + len * 0.0002, 4.5, _mz.clone());
-      play("fire", 0.1, 0.07);
+      playAt(_rw, 0.35, rnd(0.85, 1.0));
     }
   }
 
@@ -2584,6 +2827,14 @@
   }
   function adsZoom() {
     return isScoped() ? WEAPONS[player.weapon].zoom : 1;
+  }
+  // APC gunner sight: hold right-click in the Bradley for a zoomed digital camera view from the turret
+  const APC_ZOOM = 4;
+  function apcSight() {
+    return !!(G.inVeh && apc && apc.alive && apc.kind === "apc" && mouse.ads && G.mode === "playing");
+  }
+  function viewZoom() {
+    return isScoped() ? WEAPONS[player.weapon].zoom : apcSight() ? APC_ZOOM : 1;
   }
 
   function rumble(strong, weak, ms) {
@@ -2692,7 +2943,7 @@
     const m = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ color: 0x3b4a2a }));
     m.scale.setScalar(0.14);
     scene.add(m);
-    grenades.push({ x: player.x + dx * 0.7, y: 1.55, z: player.z + dz * 0.7, vx: dx * 18, vy: dy * 18 + 3.5, vz: dz * 18, fuse: 2.4, mesh: m });
+    grenades.push({ x: player.x + dx * 0.7, y: (player.gy || 0) + 1.55, z: player.z + dz * 0.7, vx: dx * 18, vy: dy * 18 + 3.5, vz: dz * 18, fuse: 2.4, mesh: m });
     play("reinf", 0.3, 0.1);
   }
 
@@ -2705,7 +2956,7 @@
       g.x += g.vx * dt;
       g.y += g.vy * dt;
       g.z += g.vz * dt;
-      const gyy = terrainY(g.x, g.z) + 0.14;
+      const gyy = groundY(g.x, g.z, g.y) + 0.14;
       if (g.y < gyy) {
         g.y = gyy;
         g.vy = Math.abs(g.vy) * 0.35;
@@ -2713,7 +2964,7 @@
         g.vz *= 0.6;
       }
       for (const c of covers) {
-        if (g.y < c.h && g.x > c.minx - 0.1 && g.x < c.maxx + 0.1 && g.z > c.minz - 0.1 && g.z < c.maxz + 0.1) {
+        if (g.y < c.h && g.y > (c.y0 || 0) && g.x > c.minx - 0.1 && g.x < c.maxx + 0.1 && g.z > c.minz - 0.1 && g.z < c.maxz + 0.1) {
           g.x = ox;
           g.z = oz;
           g.vx *= -0.4;
@@ -2745,7 +2996,8 @@
     light.scale.setScalar(0.07);
     light.position.y = 0.15;
     g.add(light);
-    g.position.set(x, terrainY(x, z), z);
+    const my = groundY(x, z, player.gy || 0);
+    g.position.set(x, my, z);
     scene.add(g);
     kit.mines--;
     mines.push({ x, z, armT: 1.2, mesh: g, lightMat });
@@ -2856,7 +3108,7 @@
   }
   function padLook(dt) {
     if (!pad.active) return;
-    const k = isScoped() ? 1 / (adsZoom() * 0.75) : 1;
+    const k = viewZoom() > 1 ? 1 / (viewZoom() * 0.75) : 1;
     player.yaw -= pad.rx * 2.9 * dt * k;
     player.pitch = clamp(player.pitch - pad.ry * 2.2 * dt * k, -1.15, 1.2);
   }
@@ -2933,11 +3185,59 @@
   const _origin = new THREE.Vector3();
   function camRayOrigin() {
     if (G.piloting && pilot) return _origin.set(pilot.x, pilot.y + 0.9, pilot.z);
+    if (G.inVeh && apc && apcSight()) { // gunner sight sits on top of the 25mm gun mantlet
+      apc.model.gun.getWorldPosition(_origin);
+      _origin.y += 0.5;
+      return _origin;
+    }
     if (G.inVeh && apc) return _origin.set(apc.x, terrainY(apc.x, apc.z) + (apc.kind === "tank" ? 3.9 : 3.3), apc.z);
     const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
     const fp = firstPerson || isScoped();
     const side = fp ? 0 : mouse.ads ? 0.5 : 0.8;
-    return _origin.set(player.x + rx * side, terrainY(player.x, player.z) + (fp ? 1.62 : 1.95), player.z + rz * side);
+    return _origin.set(player.x + rx * side, (player.gy === undefined ? terrainY(player.x, player.z) : player.gy) + (fp ? 1.62 : 1.95), player.z + rz * side);
+  }
+
+  // ------------------------------------------------------- camera-view effects
+  // bomber drone: a wide square render warped (equidistant fisheye) into a round image
+  const FISH_TH = (62 * Math.PI) / 180; // view angle from straight down at the rim of the circle
+  const droneCam = new THREE.PerspectiveCamera(124, 1, 0.3, 1600);
+  const fishRT = new THREE.WebGLRenderTarget(1024, 1024);
+  const fishMat = new THREE.ShaderMaterial({
+    uniforms: { tDiffuse: { value: fishRT.texture }, aspect: { value: 1 }, thMax: { value: FISH_TH } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: `
+      uniform sampler2D tDiffuse; uniform float aspect; uniform float thMax; varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0; p.x *= aspect;
+        float r = length(p);
+        if (r > 1.0) { gl_FragColor = vec4(0.012, 0.012, 0.012, 1.0); return; }
+        vec2 s = r > 1e-5 ? (p / r) * tan(r * thMax) / tan(thMax) : vec2(0.0);
+        vec4 c = texture2D(tDiffuse, s * 0.5 + 0.5);
+        c.rgb *= mix(0.25, 1.0, 1.0 - smoothstep(0.78, 1.0, r));
+        gl_FragColor = c;
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    depthTest: false,
+    depthWrite: false
+  });
+  const fishScene = new THREE.Scene();
+  const fishOrtho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  {
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fishMat);
+    q.frustumCulled = false;
+    fishScene.add(q);
+  }
+  // camera views (gunner sight, drone) are slightly desaturated; night vision stacks on top
+  const CAM_FILTER = "grayscale(0.6) contrast(1.1) brightness(0.96)";
+  let curFilter = "";
+  function syncFilter() {
+    const cam = G.mode === "playing" && ((G.piloting && pilot) || apcSight());
+    const f = ((cam ? CAM_FILTER : "") + " " + (nvOn ? NV_FILTER : "")).trim();
+    if (f !== curFilter) {
+      curFilter = f;
+      canvas.style.filter = f;
+    }
   }
 
   // ------------------------------------------------------------------ camera
@@ -2946,7 +3246,7 @@
     const origin = camRayOrigin();
     const cp = Math.cos(player.pitch + recoilKick * 0.5), sp = Math.sin(player.pitch + recoilKick * 0.5);
     const fwd = _v.set(-Math.sin(player.yaw) * cp, sp, -Math.cos(player.yaw) * cp);
-    const dist = G.piloting ? 6.5 : G.inVeh ? (apc && apc.kind === "tank" ? 11.5 : 10) : firstPerson || isScoped() ? 0 : mouse.ads ? 2.4 : 4.2;
+    const dist = G.piloting ? 6.5 : apcSight() ? 0 : G.inVeh ? (apc && apc.kind === "tank" ? 11.5 : 10) : firstPerson || isScoped() ? 0 : mouse.ads ? 2.4 : 4.2;
     camPos.copy(origin).addScaledVector(fwd, -dist);
     camPos.y = Math.max(terrainY(camPos.x, camPos.z) + 0.5, camPos.y);
     if (shake > 0) {
@@ -2954,18 +3254,21 @@
       camPos.y += rnd(-1, 1) * shake * 0.12;
       shake = Math.max(0, shake - dt * 1.6);
     }
-    if (G.piloting && pilot) { // straight-down view from just above the drone, screen-up = drone heading
-      camPos.set(pilot.x, pilot.y + 12, pilot.z);
+    if (G.piloting && pilot) { // fisheye camera under the drone looking straight down, screen-up = drone heading
+      camPos.set(pilot.x, pilot.y - 0.5, pilot.z);
+      droneCam.position.copy(camPos);
+      droneCam.up.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+      droneCam.lookAt(pilot.x, pilot.y - 10, pilot.z);
       camera.position.copy(camPos);
-      camera.up.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-      camera.lookAt(pilot.x, 0, pilot.z);
+      camera.up.copy(droneCam.up);
+      camera.lookAt(pilot.x, pilot.y - 10, pilot.z);
     } else {
       camera.up.set(0, 1, 0);
       camera.position.copy(camPos);
       camera.lookAt(camPos.x + fwd.x, camPos.y + fwd.y, camPos.z + fwd.z);
     }
-    const targetFov = isScoped() ? 70 / adsZoom() : 70;
-    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
+    const targetFov = 70 / viewZoom();
+    camera.fov = apcSight() ? targetFov : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 12);
     camera.updateProjectionMatrix();
 
     sun.position.set(player.x - 45, 85, player.z + 30);
@@ -3027,6 +3330,42 @@
     mctx.stroke();
   }
 
+  const pad3 = (n) => String(Math.max(0, Math.round(n))).padStart(3, "0");
+  const hdg = (yaw) => ((((-yaw * 180) / Math.PI) % 360) + 360) % 360;
+  let camHudMode = null;
+  function updateCamHud(mode) {
+    const el = $("cam");
+    if (mode !== camHudMode) {
+      camHudMode = mode;
+      el.className = mode || "hidden";
+      $("hud").classList.toggle("camview", !!mode);
+    }
+    if (!mode) return;
+    const blink = Math.floor(G.time * 2) % 2 === 0;
+    if (mode === "apc") {
+      const cp = Math.cos(player.pitch), f = [-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp];
+      const pr = castRay(camPos.x, camPos.y, camPos.z, f[0], f[1], f[2], 600, G.enemies);
+      const el_ = Math.round((clamp(player.pitch, -0.12, 0.6) * 180) / Math.PI);
+      $("camTL").textContent = `GPS  M242 25MM
+MODE HE   ${G.apcLock ? "LOCKED" : "READY "}`;
+      $("camTR").textContent = `${APC_ZOOM.toFixed(1)}x NFOV
+RNG ${pr.kind === "none" ? "----" : String(Math.round(pr.t)).padStart(4, "0")} m`;
+      $("camBL").textContent = `HULL ${pad3((apc.hp / apc.maxHp) * 100)}%
+SPD  ${pad3(Math.abs(apc.speed) * 3.6)} km/h`;
+      $("camBR").textContent = `AZ ${pad3(hdg(player.yaw))}°  EL ${el_ >= 0 ? "+" : "-"}${String(Math.abs(el_)).padStart(2, "0")}°
+GUN HEAT ${pad3(G.apcHeat * 100)}%`;
+    } else {
+      $("camTL").innerHTML = `UAV-B  BOMBER CAM
+<span class="rec">${blink ? "●" : " "} REC</span>`;
+      $("camTR").textContent = `ALT ${pad3(pilot.y)} m
+SPD ${pad3(Math.hypot(pilot.vx, pilot.vz) * 3.6)} km/h`;
+      $("camBL").textContent = `BATT  ${String(Math.max(0, Math.ceil(pilot.battery))).padStart(2, "0")} s
+BOMBS ${pilot.bombs}${pilot.bombCd > 0 ? "  ARMING" : "  READY "}`;
+      $("camBR").textContent = `HDG ${pad3(hdg(player.yaw))}°
+GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
+    }
+  }
+
   function updateHud() {
     $("lineTxt").textContent = `${Math.ceil(G.line)} / ${LEVEL.lineHp}`;
     $("lineBar").firstElementChild.style.width = (G.line / LEVEL.lineHp) * 100 + "%";
@@ -3068,7 +3407,9 @@
     $("reload").style.opacity = player.reloadT > 0 && !G.inVeh ? 1 : 0;
     $("reload").textContent = player.reloadT > 0 ? "RELOADING…" : "";
     $("crosshair").classList.toggle("ads", mouse.ads);
-    $("crosshair").style.display = isScoped() ? "none" : "";
+    const camMode = G.piloting && pilot ? "drone" : apcSight() ? "apc" : "";
+    $("crosshair").style.display = isScoped() || camMode ? "none" : "";
+    updateCamHud(camMode);
     $("scope").className = isScoped() ? player.weapon : "hidden";
     if (LEVEL.night && G.waveIdx >= LEVEL.waves.length) {
       const left = G.enemies.filter((e) => e.def.sniper).length + G.spawnQueue.length;
@@ -3102,11 +3443,14 @@
     G.waveState = "idle";
     G.spawnQueue = [];
     G.order = "hold";
+    G.escortT = undefined;
+    G.snipeWait = 0;
+    player.gy = undefined;
     Object.assign(player, { x: PLAYER_START.x, z: PLAYER_START.z, yaw: 0, pitch: 0.05, hp: player.maxHp, alive: true, fireCd: 0 });
     resetLoadout();
     $("boss").classList.add("hidden");
     if (LEVEL.vehicle) spawnApc(0, 31, LEVEL.vehicle);
-    for (let i = 0; i < LEVEL.squadStart; i++) {
+    for (let i = 0; i < Math.min(LEVEL.squadStart, LEVEL.maxSquad || MAX_SQUAD); i++) {
       spawnFriend(rnd(-20, 20), LINE_Z + 8);
     }
     G.waveState = "intermission";
@@ -3115,7 +3459,47 @@
     msg(LEVEL.night ? "NIGHT RAID — night vision (B) · drones (Q/F) · mines (T)" : LEVEL.drones ? "PREP TIME — mines (T) · crate (E) · tank + drones (Q/F)" : LEVEL.vehicle ? "AN APC IS WAITING — PRESS E" : "DEFEND THE LINE", 4);
   }
 
+  // ---- level select (progress saved in localStorage)
+  const SAVE_KEY = "defender-hold-the-line.progress";
+  function loadProgress() {
+    try {
+      const v = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
+      return clamp(v.cleared | 0, 0, LEVELS.length);
+    } catch (e) {
+      return 0;
+    }
+  }
+  function saveProgress() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ cleared }));
+    } catch (e) {}
+  }
+  let cleared = loadProgress(); // number of levels completed, in order
+  const LV_HINT = "Pick a level — completed levels and the next one are open. Hover a level for details.";
+  function buildLevelSelect() {
+    const grid = $("levels");
+    grid.innerHTML = "";
+    $("lvDesc").textContent = LV_HINT;
+    LEVELS.forEach((L, i) => {
+      const locked = i > cleared;
+      const d = document.createElement("div");
+      d.className = `lv lv-${L.theme}` + (locked ? " locked" : "") + (i < cleared ? " done" : "") + (i === G.nextLevel && !locked ? " cur" : "");
+      d.textContent = L.short;
+      d.addEventListener("mouseenter", () => ($("lvDesc").textContent = (locked ? `LOCKED — clear ${LEVELS[i - 1].short} first.  ` : "") + L.desc));
+      d.addEventListener("mouseleave", () => ($("lvDesc").textContent = LV_HINT));
+      d.addEventListener("click", () => {
+        if (locked) return;
+        if (!SND.fire) loadAudio();
+        G.nextLevel = i;
+        begin(i);
+      });
+      grid.appendChild(d);
+    });
+  }
+
   function showOverlay(title, sub, text, btn) {
+    $("lvWrap").classList.toggle("hidden", G.mode === "paused");
+    if (G.mode !== "paused") buildLevelSelect();
     $("overlay").querySelector("h1").textContent = title;
     $("ovSub").textContent = sub;
     $("ovText").textContent = text;
@@ -3130,10 +3514,11 @@
     G.mode = won ? "won" : "lost";
     clearMouse();
     if (document.pointerLockElement) document.exitPointerLock();
-    music(false);
     const stats = `Kills: ${G.kills}   Squad survivors: ${G.friends.length}   Line: ${Math.ceil(G.line)}/${LEVEL.lineHp}.`;
     if (won) {
       const last = G.levelIdx >= LEVELS.length - 1;
+      cleared = Math.max(cleared, G.levelIdx + 1);
+      saveProgress();
       G.nextLevel = last ? 0 : G.levelIdx + 1;
       const next = LEVELS[G.nextLevel];
       const text = last
@@ -3150,7 +3535,7 @@
 
   function begin(idx = 0) {
     nvOn = false;
-    canvas.style.filter = "";
+    syncFilter();
     $("nv").classList.add("hidden");
     G.levelIdx = idx;
     LEVEL = LEVELS[idx];
@@ -3164,7 +3549,6 @@
     G.mode = "playing";
     $("overlay").classList.add("hidden");
     $("hud").classList.remove("hidden");
-    music(true);
     if (!params.has("auto")) tryLock();
   }
 
@@ -3201,7 +3585,7 @@
   });
   document.addEventListener("mousemove", (e) => {
     if (!locked || G.mode !== "playing") return;
-    const s = 0.0022 / (isScoped() ? adsZoom() * 0.75 : 1);
+    const s = 0.0022 / (viewZoom() > 1 ? viewZoom() * 0.75 : 1);
     player.yaw -= e.movementX * s;
     player.pitch = clamp(player.pitch - e.movementY * s, -1.15, 1.2);
   });
@@ -3265,6 +3649,9 @@
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
+    fishMat.uniforms.aspect.value = camera.aspect;
+    const side = Math.min(2048, Math.round(window.innerHeight * renderer.getPixelRatio() * 1.3));
+    fishRT.setSize(side, side);
   }
   window.addEventListener("resize", resize);
 
@@ -3315,6 +3702,7 @@
     }
 
     updateSpawning(dt);
+    updateSniperEscort(dt);
     updateWaveFlow(dt);
     updateFx(dt);
   }
@@ -3335,11 +3723,17 @@
     updateCamera(dt);
     updateRain(dt);
     updateSnow(dt);
-    renderer.render(scene, camera);
+    syncFilter();
+    if (G.piloting && pilot) { // drone view: render wide, then warp into a round fish-bowl image
+      renderer.setRenderTarget(fishRT);
+      renderer.render(scene, droneCam);
+      renderer.setRenderTarget(null);
+      renderer.render(fishScene, fishOrtho);
+    } else renderer.render(scene, camera);
   }
 
   // -------------------------------------------------------------------- init
-  const startIdx = clamp((parseInt(params.get("level") || "1", 10) || 1) - 1, 0, LEVELS.length - 1);
+  const startIdx = params.has("level") ? clamp((parseInt(params.get("level"), 10) || 1) - 1, 0, LEVELS.length - 1) : Math.min(cleared, LEVELS.length - 1);
   G.nextLevel = startIdx;
   let worldBuilt = false;
   TH = THEMES[LEVELS[startIdx].theme];
@@ -3352,10 +3746,12 @@
   camera.position.set(0, 3, 30);
   requestAnimationFrame(frame);
   $("loading").classList.add("hidden");
+  $("ovSub").textContent = LEVELS[startIdx].name;
+  buildLevelSelect();
   if (params.has("auto")) {
     loadAudio();
     begin(startIdx);
   }
 
-  window.__g = { setNV, toggleNV, nv: () => nvOn, eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
+  window.__g = { surfaces, groundY, setNV, toggleNV, nv: () => nvOn, eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
 })();
