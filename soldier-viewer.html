@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Soldier model viewer (silent)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14181b; font: 13px/1.3 system-ui, sans-serif; color: #dfe6ea; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  #ui { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
+  #ui > * { pointer-events: auto; }
+  .grp { display: flex; gap: 4px; background: rgba(10,14,16,.72); padding: 5px 7px; border-radius: 8px; align-items: center; }
+  .grp b { font-weight: 600; opacity: .6; margin-right: 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+  button { background: #26323a; color: #dfe6ea; border: 1px solid #3a4852; border-radius: 6px; padding: 4px 9px; cursor: pointer; font: inherit; }
+  button:hover { background: #33444f; }
+  button.on { background: #d49a1a; color: #111; border-color: #d49a1a; font-weight: 600; }
+  #label { position: fixed; bottom: 10px; left: 10px; background: rgba(10,14,16,.72); padding: 6px 10px; border-radius: 8px; }
+  #names { position: fixed; bottom: 46px; left: 0; right: 0; pointer-events: none; }
+  #names span { position: absolute; transform: translateX(-50%); font-size: 11px; opacity: .7; text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div class="grp" id="anims"><b>Animation</b></div>
+  <div class="grp" id="weapons"><b>Weapon</b></div>
+  <div class="grp" id="cams"><b>Camera</b></div>
+  <div class="grp"><button id="reroll">Reroll</button><button id="spin">Auto-rotate</button><button id="film">Filmstrip</button><button id="pause">Pause</button></div>
+</div>
+<div id="names"></div>
+<div id="label">Silent viewer — no audio is loaded. Drag to orbit, wheel to zoom.</div>
+<script src="three.min.js"></script>
+<script src="soldier-rig.js"></script>
+<script>
+(() => {
+  "use strict";
+  const Q = new URLSearchParams(location.search);
+  const canvas = document.getElementById("c");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8fa3b2);
+  scene.fog = new THREE.Fog(0x8fa3b2, 14, 40);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  scene.add(new THREE.HemisphereLight(0xdfeaf2, 0x4a4a3a, 1.05));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
+  sun.position.set(5, 9, 6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6, bottom: -6, near: 1, far: 30 });
+  sun.shadow.bias = -0.0004;
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x9ec4ff, 0.7);
+  rim.position.set(-6, 4, -7);
+  scene.add(rim);
+
+  // treadmill floor: stripes scroll backwards at the walking speed so foot sliding is easy to spot
+  const stripe = document.createElement("canvas");
+  stripe.width = 64; stripe.height = 256;
+  { const x = stripe.getContext("2d"); x.fillStyle = "#6e6a52"; x.fillRect(0, 0, 64, 256); x.fillStyle = "#5d5944"; x.fillRect(0, 0, 64, 128);
+    x.fillStyle = "#c9c19a"; x.fillRect(0, 0, 64, 4); for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${Math.random() > .5 ? "255,255,255" : "0,0,0"},${Math.random() * .07})`; x.fillRect(Math.random() * 64, Math.random() * 256, 2, 2); } }
+  const gt = new THREE.CanvasTexture(stripe);
+  gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
+  gt.repeat.set(30, 8);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshStandardMaterial({ map: gt, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // ---- looks (same colours the game uses)
+  const LOOKS = [
+    { name: "Squad", o: { uniform: 0x4d6b3a, pants: 0x46603a, helmet: 0x3a4d2a, vest: 0x2e3f22, band: 0x2f7be0, marker: 0x4aa8ff, nvg: true, vary: true, heads: ["helmet", "helmet|stubble", "helmet|beard", "helmet"], kit: ["antenna"], kitOpt: ["canteen", "holster"] } },
+    { name: "Player", o: { uniform: 0x56753f, pants: 0x4a6640, helmet: 0x2f3f22, vest: 0x24331a, band: 0xffd500, pack: 0x2c3a20, extras: true, nvg: true, head: "helmet|stubble", kit: ["antenna", "holster", "canteen"] } },
+    { name: "Enemy rifle", o: { uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, mask: 0x242424, scarf: 0x9c8f6a, cap: 0x2f3a2c, patch: 0xc01c28,
+      heads: ["helmet|mask", "helmet|mask", "helmet|beard|glasses", "shemagh|mask|glasses", "beanie|beard", "cap|stubble", "helmet|stubble", "helmet|beard"], kit: ["grenades", "holster"], kitOpt: ["antenna", "canteen", "satchel"] } },
+    { name: "Runner", o: { uniform: 0x8a8a7a, pants: 0x4a4a42, helmet: 0x6a6a5a, rifle: false, vary: true, cap: 0x3a3a44, patch: 0xc01c28, scarf: 0x7a7258,
+      heads: ["headband|stubble", "beanie|beard", "cap|stubble", "bare|beard", "hood|mask", "bare|stubble"], kit: ["nopack"], kitOpt: ["stripe", "satchel", "stripe"] } },
+    { name: "Heavy", o: { uniform: 0x3a3a44, pants: 0x25252d, helmet: 0x15151a, vest: 0x55272a, shoulder: 0x7a1e1e, scale: 1.22, vary: true, mask: 0x1b1b1f, patch: 0xc01c28,
+      heads: ["helmet|visor", "helmet|mask", "helmet|mask|glasses", "helmet|beard"], kit: ["neckguard", "thighplate", "ammobox"], kitOpt: ["bandolier", "grenades", "holster"] } },
+    { name: "RPG", o: { uniform: 0x5a4a3a, pants: 0x3b2f25, helmet: 0x2b2b2b, vest: 0x8a5a1a, shoulder: 0xc77d1a, vary: true, mask: 0x2a2520, scarf: 0xa89a74, cap: 0x4a3f2c,
+      heads: ["helmet|mask|glasses", "beanie|beard", "shemagh|mask", "helmet|stubble"], kit: ["rockets", "grenades"], kitOpt: ["holster", "antenna", "canteen"] } },
+    { name: "Sniper", o: { uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, scarf: 0x8c8466, mask: 0x242424, heads: ["shemagh|mask", "helmet|mask", "shemagh|mask|glasses"], kit: ["canteen", "grenades"], kitOpt: ["antenna"] } }
+  ];
+  const ANIMS = ["idle", "walk", "jog", "sprint", "aim", "aim-walk", "crouch-aim", "fire", "reload", "hit", "death"];
+  const WEAPONS = ["rifle", "pistol", "shovel", "javelin"];
+  const CAMS = { faces: [0, 0.05, -1], "3/4": [-3.0, 1.2, -4.8], front: [0, 1.1, -6.2], side: [6.4, 1.0, 0.1], back: [0.5, 1.2, 6.0], close: [-1.0, 1.0, -2.6] };
+
+  let anim = Q.get("anim") || "walk", weapon = "rifle", film = Q.has("film"), spin = Q.has("spin"), paused = false, T = 0;
+  let camName = Q.get("cam") || "3/4";
+  let orbit = { yaw: 0, pitch: 0, dist: 1, tx: 0, ty: 1, tz: 0 };
+  const only = Q.get("look") !== null ? LOOKS.filter((l) => l.name.toLowerCase().replace(/\s/g, "") === Q.get("look").toLowerCase()) : null;
+  const shown = only && only.length ? only : LOOKS;
+  let rigs = [];
+
+  function clearRigs() { rigs.forEach((r) => scene.remove(r.rig.root)); rigs = []; document.getElementById("names").innerHTML = ""; }
+  function layout() {
+    clearRigs();
+    if (film) { // 8 phases of the same soldier, side by side
+      const look = shown[Math.min(shown.length - 1, +Q.get("idx") || 0)];
+      const n = 8;
+      for (let i = 0; i < n; i++) {
+        const rig = SoldierRig.build(look.o);
+        rig.root.position.x = (i - (n - 1) / 2) * 1.05;
+        rig.root.rotation.y = -Math.PI / 2;
+        scene.add(rig.root);
+        rigs.push({ rig, look, i, label: `${(i / n).toFixed(2)}` });
+      }
+    } else {
+      const sp = 1.55;
+      const n = +Q.get("n") || 0, list = n > 1 ? Array.from({ length: n }, () => shown[0]) : shown;
+      const spc = camName === "faces" ? 0.62 : sp;
+      list.forEach((look, i) => {
+        const rig = SoldierRig.build(look.o);
+        rig.root.position.x = (i - (list.length - 1) / 2) * spc;
+        scene.add(rig.root);
+        rigs.push({ rig, look, i, label: look.name });
+      });
+    }
+    rigs.forEach((r) => r.rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } }));
+    setWeapon(weapon);
+    labels();
+  }
+  function setWeapon(w) {
+    weapon = w;
+    rigs.forEach(({ rig, look }) => {
+      if (!rig.pistol) return; // only the player look carries every weapon
+      rig.rifle.visible = w === "rifle"; rig.pistol.visible = w === "pistol"; rig.shovel.visible = w === "shovel"; rig.javelin.visible = w === "javelin";
+    });
+  }
+  function labels() {
+    const box = document.getElementById("names");
+    box.innerHTML = "";
+    rigs.forEach((r) => { const s = document.createElement("span"); s.textContent = r.label; s.dataset.i = r.i; box.appendChild(s); r.el = s; });
+  }
+
+  // ---- animation states
+  const cfg = {
+    idle: { speed: 0 }, walk: { speed: 1.4 }, jog: { speed: 3.2 }, sprint: { speed: 5.2 },
+    aim: { speed: 0, aim: 1 }, "aim-walk": { speed: 1.2, aim: 1 }, "crouch-aim": { speed: 0, aim: 1, crouch: 1 },
+    fire: { speed: 0, aim: 1 }, reload: { speed: 0 }, hit: { speed: 0 }, death: { speed: 0 }
+  };
+  function stepRig(r, dt) {
+    const rig = r.rig, c = cfg[anim], st = Object.assign({}, c);
+    const t = T;
+    if (film) { st.speed = c.speed || 1.4; rig.st.sp = st.speed; rig.st.phase = r.i / 8; rig.update(0, st); return; }
+    const off = r.i * 0.37; // each soldier is slightly out of step
+    if (anim === "fire") {
+      const cyc = (t + off) % 1.5, prev = ((t + off - dt) % 1.5 + 1.5) % 1.5;
+      for (const ts of [0.1, 0.2, 0.3]) if (prev < ts && cyc >= ts) rig.kick();
+    }
+    if (anim === "reload") { const cyc = (t + off) % 3.0, k = cyc / 1.7; st.reload = k <= 1 ? k : -1; st.aim = k <= 1 ? 0.6 : 0; if (k <= 1 && k > 0.8) st.aim = 0.9; }
+    if (anim === "hit") { const cyc = (t + off) % 1.6, prev = ((t + off - dt) % 1.6 + 1.6) % 1.6; if (prev > cyc) rig.flinch(); }
+    if (anim === "death") {
+      const cyc = (t + off) % 4.2, tt = cyc - 0.6;
+      st.dead = tt >= 0 ? tt : undefined;
+      st.dir = Math.floor((t + off) / 4.2) % 2 ? -1 : 1;
+    }
+    rig.update(dt, st);
+  }
+  function camSetup() {
+    const p = CAMS[camName] || CAMS["3/4"];
+    const span = film ? 9.5 : Math.max(5, shown.length * 1.55 + 2);
+    const v = new THREE.Vector3(p[0], p[1], p[2]).normalize();
+    orbit.dist = (camName === "close" ? 2.5 : film ? 11 : span * 0.95) * (film && camName === "side" ? 1 : 1);
+    orbit.yaw = Math.atan2(v.x, v.z); orbit.pitch = Math.asin(v.y);
+    if (film) { orbit.yaw = 0; orbit.pitch = 0.05; }
+    orbit.ty = camName === "close" ? 1.5 : 0.95;
+    if (camName === "faces") { orbit.ty = 1.62; orbit.dist = Math.max(1.5, rigs.length * 0.62 * 0.78 + 0.6); orbit.yaw = Math.PI; orbit.pitch = 0.02; }
+    orbit.tx = 0;
+    if (camName === "close") orbit.tx = shown.length > 1 ? -((shown.length - 1) / 2) * 1.55 + 1.55 : 0;
+  }
+  function applyCam() {
+    const cp = Math.cos(orbit.pitch);
+    camera.position.set(orbit.tx + Math.sin(orbit.yaw) * cp * orbit.dist, orbit.ty + Math.sin(orbit.pitch) * orbit.dist, orbit.tz + Math.cos(orbit.yaw) * cp * orbit.dist);
+    camera.lookAt(orbit.tx, orbit.ty, orbit.tz);
+  }
+
+  // ---- UI
+  function btn(parent, text, on, fn) { const b = document.createElement("button"); b.textContent = text; b.onclick = () => { fn(); sync(); }; b._on = on; parent.appendChild(b); return b; }
+  const A = document.getElementById("anims"), W = document.getElementById("weapons"), C = document.getElementById("cams");
+  ANIMS.forEach((a) => btn(A, a, () => anim === a, () => { anim = a; T = 0; rigs.forEach((r) => r.rig.reset()); }));
+  WEAPONS.forEach((w) => btn(W, w, () => weapon === w, () => setWeapon(w)));
+  Object.keys(CAMS).forEach((c) => btn(C, c, () => camName === c, () => { camName = c; camSetup(); }));
+  const spinB = document.getElementById("spin"), filmB = document.getElementById("film"), pauseB = document.getElementById("pause");
+  document.getElementById("reroll").onclick = () => { layout(); camSetup(); sync(); };
+  spinB.onclick = () => { spin = !spin; sync(); };
+  filmB.onclick = () => { film = !film; if (film) camName = "side"; layout(); camSetup(); sync(); };
+  pauseB.onclick = () => { paused = !paused; sync(); };
+  function sync() {
+    document.querySelectorAll("#ui button").forEach((b) => { const on = b._on ? b._on() : b === spinB ? spin : b === filmB ? film : b === pauseB ? paused : false; b.classList.toggle("on", !!on); });
+  }
+
+  // ---- orbit controls
+  let drag = null;
+  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointerup", () => (drag = null));
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    orbit.yaw -= (e.clientX - drag.x) * 0.006; orbit.pitch = Math.max(-0.2, Math.min(1.3, orbit.pitch + (e.clientY - drag.y) * 0.005));
+    drag = { x: e.clientX, y: e.clientY };
+  });
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); orbit.dist = Math.max(1.2, Math.min(30, orbit.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+
+  function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  addEventListener("resize", resize);
+
+  // ---- main loop: fixed 60 Hz sub-steps so a slow frame rate shows true-speed motion
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    acc += Math.min(0.5, (now - last) / 1000); last = now;
+    while (acc >= 1 / 60) {
+      acc -= 1 / 60;
+      if (paused) continue;
+      T += 1 / 60;
+      for (const r of rigs) stepRig(r, 1 / 60);
+      const sp = film ? 0 : (cfg[anim].speed || 0);
+      gt.offset.y -= (sp / 60) * (8 / 40);  // floor scrolls backwards under the feet
+      if (spin) orbit.yaw += 0.006;
+    }
+    applyCam();
+    // name tags follow the soldiers
+    const v = new THREE.Vector3();
+    for (const r of rigs) { v.copy(r.rig.root.position); v.y = 0; v.project(camera); if (r.el) { r.el.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + "px"; r.el.style.top = (innerHeight - 40 - 60 + 20) + "px"; } }
+    renderer.render(scene, camera);
+  }
+  resize(); layout(); camSetup(); sync();
+  if (film && !Q.get("cam")) { camName = "side"; camSetup(); sync(); }
+  if (Q.has("at")) { // freeze at an exact moment of the animation (for review stills)
+    const at = +Q.get("at"); T = Math.max(0, at - 2);
+    while (T < at) { T += 1 / 60; for (const r of rigs) stepRig(r, 1 / 60); }
+    paused = true; sync();
+  }
+  window.__v = { THREE, scene, camera, rigs: () => rigs, setAnim: (a) => { anim = a; T = 0; rigs.forEach((r) => r.rig.reset()); sync(); }, setT: (t) => { T = t; }, orbit, renderer, sync };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

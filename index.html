@@ -130,22 +130,30 @@
   #brText { font-family: "Segoe UI", -apple-system, Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #c6ccd2; white-space: pre-line; }
 
   /* mission select */
-  #levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-  .lv { position: relative; height: 150px; cursor: pointer; overflow: hidden; border: 1px solid rgba(255,255,255,.14); display: flex; flex-direction: column; justify-content: flex-end;
-    padding: 10px 12px; transition: border-color .12s, transform .12s; }
-  .lv::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.75)); }
+  #levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .lv { position: relative; height: 185px; cursor: pointer; overflow: hidden; border: 1px solid rgba(255,255,255,.12); display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 12px 14px 14px; background: #0b0d0f; transition: border-color .15s, transform .15s; }
+  /* the photo, graded like a mission-select still: cooler, a little desaturated, heavy vignette */
+  .lv::before { content: ""; position: absolute; inset: 0; background: var(--img) center / cover no-repeat; filter: saturate(.78) contrast(1.1) brightness(.92); transform: scale(1.02); transition: transform .9s ease, filter .3s; }
+  .lv::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, transparent 45%, rgba(0,0,0,.55) 100%), linear-gradient(180deg, rgba(0,0,0,.35) 0, transparent 22%, transparent 48%, rgba(5,6,8,.92) 100%); }
   .lv > * { position: relative; z-index: 1; }
-  .lv:hover { border-color: rgba(255,255,255,.55); transform: translateY(-2px); }
+  .lv:hover { border-color: rgba(255,255,255,.5); }
+  .lv:hover::before { transform: scale(1.09); filter: saturate(.9) contrast(1.12) brightness(1.02); }
   .lv.sel { border-color: #c9a227; box-shadow: 0 0 0 1px #c9a227, 0 0 22px rgba(201,162,39,.25); }
-  .lv .num { font-size: 12px; letter-spacing: 3px; color: #c9ccd0; }
-  .lv .nm { font-size: 22px; letter-spacing: 2px; text-transform: uppercase; color: #fff; }
+  .lv.sel::before { filter: saturate(.9) contrast(1.12) brightness(1.04); }
+  .lv .num { font-size: 11px; letter-spacing: 4px; color: #c9a227; }
+  .lv .nm { margin-top: 3px; padding-bottom: 7px; font-size: 21px; letter-spacing: 3px; text-transform: uppercase; color: #fff; text-shadow: 0 2px 6px #000; border-bottom: 1px solid rgba(255,255,255,.25); }
+  .lv.sel .nm { border-bottom-color: #c9a227; }
   .lv .tryzub { position: absolute; right: 9px; top: 8px; width: 22px; height: 28px; filter: drop-shadow(0 1px 2px #000); z-index: 2; }
-  .lv-field { background: linear-gradient(#7fb0e0 0 48%, #5d8b3b 48%); }
-  .lv-mud { background: linear-gradient(#8a9298 0 48%, #5a4733 48%); }
-  .lv-night { background: linear-gradient(#0a1428 0 48%, #1d3318 48%); }
-  .lv-snow { background: linear-gradient(#9fb4c8 0 48%, #e4ecf1 48%); }
+  .lv-field { --img: url(assets/levels/lv1.jpg); }
+  .lv-mud { --img: url(assets/levels/lv2.jpg); }
+  .lv-night { --img: url(assets/levels/lv3.jpg); }
+  .lv-snow { --img: url(assets/levels/lv4.jpg); }
+  .lv-road { --img: url(assets/levels/lv5.jpg); }
+  #lvPic { position: absolute; left: 0; top: 0; bottom: 0; width: 300px; background: center / cover no-repeat; filter: saturate(.85) contrast(1.08); }
+  #lvPic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 55%, #101316 100%), radial-gradient(120% 100% at 50% 50%, transparent 55%, rgba(0,0,0,.5)); }
   /* fixed-size detail box: hovering never moves anything below it */
-  #lvDetail { margin-top: 16px; padding: 18px 22px; height: 168px; overflow: hidden; display: flex; flex-direction: column; }
+  #lvDetail { position: relative; margin-top: 16px; padding: 18px 22px 18px 326px; height: 168px; overflow: hidden; display: flex; flex-direction: column; }
   #lvName { font-size: 22px; letter-spacing: 3px; text-transform: uppercase; color: #fff; }
   #lvDesc { margin-top: 8px; font-family: "Segoe UI", -apple-system, Arial, sans-serif; font-size: 14.5px; line-height: 1.55; color: #c6ccd2; }
   #lvMeta { margin-top: auto; display: flex; gap: 26px; font-size: 13px; letter-spacing: 2px; color: #8a929a; text-transform: uppercase; }
@@ -292,7 +300,7 @@
     <section class="pane" id="pLevels">
       <h2>Select Mission</h2><div class="ph">Every mission is open · beaten missions carry the trident</div>
       <div id="levels"></div>
-      <div id="lvDetail" class="card"><div id="lvName"></div><div id="lvDesc"></div><div id="lvMeta"></div></div>
+      <div id="lvDetail" class="card"><div id="lvPic"></div><div id="lvName"></div><div id="lvDesc"></div><div id="lvMeta"></div></div>
       <div class="rowBtns"><button class="btn" id="lvGo">Deploy</button><button class="btn ghost" data-back>Back</button></div>
     </section>
     <section class="pane" id="pStats">
@@ -347,6 +355,9 @@
 
 <script src="three.min.js"></script>
 <script src="sfx.js"></script>
+<script src="soldier-rig.js"></script>
+<script src="vehicle-rig.js"></script>
+<script src="prop-rig.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

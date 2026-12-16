@@ -1,10 +1,11 @@
 // Service worker: makes the game installable and playable offline.
 // Network-first, so a new deploy is picked up straight away; the cache is the fallback when offline.
-const CACHE = "defender-v1";
+const CACHE = "defender-v7";
 const CORE = [
   "./",
   "index.html",
   "game.js",
+  "soldier-rig.js", "vehicle-rig.js", "prop-rig.js",
   "sfx.js",
   "three.min.js",
   "manifest.webmanifest",
@@ -15,7 +16,8 @@ const CORE = [
   "assets/icon-512.png",
   "assets/icon-maskable-512.png",
   "assets/apple-touch-icon.png",
-  "assets/favicon-32.png"
+  "assets/favicon-32.png",
+  "assets/levels/lv1.jpg", "assets/levels/lv2.jpg", "assets/levels/lv3.jpg", "assets/levels/lv4.jpg", "assets/levels/lv5.jpg"
 ];
 
 self.addEventListener("install", (e) => {
