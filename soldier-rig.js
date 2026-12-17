@@ -77,6 +77,7 @@
       const P = p.g.attributes.position, N = p.g.attributes.normal, I = p.g.index || { count: P.count, getX: (i) => i };
       _c.setHex(p.c);
       const k = p.k === undefined ? 1 : p.k, camo = p.camo || 0;
+      if (p.rgb) _c.setRGB(_c.r * p.rgb[0], _c.g * p.rgb[1], _c.b * p.rgb[2], THREE.LinearSRGBColorSpace); // per-channel tint (may exceed 1)
       for (let i = 0; i < P.count; i++) {
         const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
         pos.set([x, y, z], (vo + i) * 3);
@@ -115,8 +116,15 @@
   // -------------------------------------------------------------------- per-look geometry (cached + shared)
   const GEO = new Map();
   // ----- variation: skin tones, head-wear / face-wear and kit are rolled per soldier (cached per combination)
-  const TONES = [0xffffff, 0xd9b89c, 0xa87c5a, 0x7a5236, 0xffe3cf];
-  const mulHex = (a, b) => ((((a >> 16) & 255) * ((b >> 16) & 255) / 255) << 16) | ((((a >> 8) & 255) * ((b >> 8) & 255) / 255) << 8) | (((a & 255) * (b & 255)) / 255);
+  // skin tints: linear per-channel multipliers on SKIN_HEX (#d2a679), so they can lighten as well as darken.
+  // European range, from fair/rosy to light olive; sRGB result noted on each.
+  const TONES = [
+    [1, 1, 1],              // #d2a679 light tan
+    [1.26, 1.41, 2.17],     // #e9c2ac fair, rosy
+    [1.18, 1.25, 1.65],     // #e2b898 light
+    [1.2, 1.35, 1.85],      // #e4bea0 fair, neutral
+    [0.97, 0.92, 1.02]      // #cfa07a light olive
+  ];
   const pick = (a) => a[(Math.random() * a.length) | 0];
   function resolveLook(o) {
     const r = Object.assign({}, o);
@@ -131,42 +139,49 @@
     if (GEO.has(key)) return GEO.get(key);
     const U = o.uniform, P = o.pants, H = o.helmet, V = o.vest || null, BOOT = 0x1d1a17, GLOVE = 0x24211e;
     const kit = new Set(o.kit), tok = new Set(o.head.split("|"));
-    const tone = TONES[o.toneI] || 0xffffff;
-    const skinRGB = mulHex(SKIN_HEX, tone);
+    const tone = TONES[o.toneI] || TONES[0];
     const G = {};
 
     // pelvis + belt + belt kit
     const hips = [
-      { g: ell(0.168, 0.105, 0.118, 0, -0.005, 0), c: P, camo: 0.12 },
-      { g: ell(0.172, 0.03, 0.124, 0, 0.07, 0), c: 0x2a2620 },
-      { g: rbox(0.03, 0.03, 0.012, 0.006, 0, 0.07, -0.122), c: 0x8a8670 },               // buckle
-      { g: rbox(0.075, 0.095, 0.05, 0.016, -0.17, 0.0, -0.035), c: 0x4b4636 },
-      { g: rbox(0.07, 0.085, 0.05, 0.016, 0.17, 0.0, 0.0), c: 0x4b4636 }
+      { g: ell(0.186, 0.118, 0.136, 0, -0.012, 0.004), c: P, camo: 0.12 },
+      { g: ell(0.2, 0.075, 0.15, 0, 0.115, 0.002), c: U, camo: 0.13 },                     // jacket hem bloused over the belt
+      { g: ell(0.192, 0.032, 0.142, 0, 0.066, 0), c: 0x2a2620 },
+      { g: rbox(0.03, 0.03, 0.012, 0.006, 0, 0.066, -0.142), c: 0x8a8670 },               // buckle
+      { g: rbox(0.075, 0.095, 0.05, 0.016, -0.19, 0.0, -0.035), c: 0x4b4636 },
+      { g: rbox(0.07, 0.085, 0.05, 0.016, 0.19, 0.0, 0.0), c: 0x4b4636 }
     ];
     if (kit.has("holster")) {
-      hips.push({ g: rbox(0.055, 0.14, 0.075, 0.022, 0.205, -0.09, -0.02), c: 0x1d1b18 });
-      hips.push({ g: rbox(0.03, 0.05, 0.045, 0.012, 0.205, 0.0, -0.005), c: 0x101010 });
+      hips.push({ g: rbox(0.055, 0.14, 0.075, 0.022, 0.222, -0.09, -0.02), c: 0x1d1b18 });
+      hips.push({ g: rbox(0.03, 0.05, 0.045, 0.012, 0.222, 0.0, -0.005), c: 0x101010 });
     }
     if (kit.has("canteen")) {
-      hips.push({ g: rbox(0.08, 0.125, 0.055, 0.024, -0.1, -0.06, 0.135), c: 0x4a5238 });
-      hips.push({ g: cyl(0.02, 0.02, 0.03, -0.1, 0.012, 0.135, [0, 0, 0], 8), c: 0x222 });
+      hips.push({ g: rbox(0.08, 0.125, 0.055, 0.024, -0.1, -0.06, 0.155), c: 0x4a5238 });
+      hips.push({ g: cyl(0.02, 0.02, 0.03, -0.1, 0.012, 0.155, [0, 0, 0], 8), c: 0x222 });
     }
     if (kit.has("satchel")) {
-      hips.push({ g: rbox(0.22, 0.18, 0.075, 0.034, 0.175, -0.05, 0.07), c: 0x6b5a3a, camo: 0.06 });
-      hips.push({ g: rbox(0.22, 0.05, 0.08, 0.02, 0.175, 0.02, 0.07), c: 0x5a4a2e });
+      hips.push({ g: rbox(0.22, 0.18, 0.075, 0.034, 0.195, -0.05, 0.07), c: 0x6b5a3a, camo: 0.06 });
+      hips.push({ g: rbox(0.22, 0.05, 0.08, 0.02, 0.195, 0.02, 0.07), c: 0x5a4a2e });
     }
     G.hips = merge(hips);
 
     const thigh = [
-      { g: limb(TH, 0.092, 0.062, { bulge: 0.1, at: 0.3 }), c: P, camo: 0.14 },
-      { g: rbox(0.035, 0.13, 0.095, 0.014, 0.075, -0.2, 0.0), c: P, camo: 0.1, k: 0.88 } // cargo pocket
+      { g: limb(TH, 0.112, 0.082, { bulge: 0.07, at: 0.4, seg: 14, sz: 1.06 }), c: P, camo: 0.14 },
+      { g: ell(0.108, 0.1, 0.118, 0, -0.01, 0.002), c: P, camo: 0.13 },                     // seat / hip: blends into the pelvis
+      { g: ell(0.084, 0.07, 0.09, 0, -TH + 0.02, -0.004), c: P, camo: 0.13, k: 0.95 },        // fabric bunched over the knee
+      { g: rbox(0.05, 0.15, 0.11, 0.024, 0.098, -0.21, 0.004), c: P, camo: 0.1, k: 0.86 },   // baggy cargo pocket
+      { g: rbox(0.054, 0.035, 0.115, 0.012, 0.1, -0.135, 0.004), c: P, k: 0.8 }              // pocket flap
     ];
-    if (kit.has("stripe")) for (const sx of [-1, 1]) thigh.push({ g: rbox(0.012, 0.38, 0.06, 0.005, sx * 0.083, -0.22, 0), c: 0xe4e4e4 });
-    if (kit.has("thighplate")) thigh.push({ g: rbox(0.075, 0.2, 0.11, 0.032, 0, -0.2, -0.065), c: 0x2a2a30 });
+    for (const [y, k] of [[-0.3, 0.86], [-0.36, 0.9]]) thigh.push({ g: ell(0.1, 0.012, 0.104, 0, y, -0.006, [0.12, 0, 0]), c: P, k }); // folds
+    if (kit.has("stripe")) for (const sx of [-1, 1]) thigh.push({ g: rbox(0.012, 0.38, 0.06, 0.005, sx * 0.104, -0.22, 0), c: 0xe4e4e4 });
+    if (kit.has("thighplate")) thigh.push({ g: rbox(0.08, 0.2, 0.11, 0.032, 0, -0.2, -0.085), c: 0x2a2a30 });
     G.thigh = merge(thigh);
     G.shin = merge([
-      { g: limb(SH, 0.062, 0.046, { bulge: 0.2, at: 0.62 }), c: P, camo: 0.14 },
-      { g: ell(0.058, 0.062, 0.042, 0, -0.02, -0.052), c: 0x2e2c28 },                    // knee pad
+      { g: limb(SH, 0.08, 0.066, { bulge: 0.08, at: 0.6, seg: 14 }), c: P, camo: 0.14 },
+      { g: ell(0.082, 0.07, 0.086, 0, 0.0, 0.0), c: P, camo: 0.13 },                         // knee: rounds the joint
+      { g: ell(0.074, 0.05, 0.076, 0, -SH + 0.185, 0), c: P, camo: 0.12, k: 0.93 },           // trousers bloused over the boot tops
+      { g: ell(0.072, 0.01, 0.074, 0, -SH + 0.25, -0.004, [0.1, 0, 0]), c: P, k: 0.86 },      // fold
+      { g: ell(0.062, 0.066, 0.042, 0, -0.025, -0.07), c: 0x2e2c28 },                      // knee pad
       { g: xf(limb(0.14, 0.056, 0.052), 0, -SH + 0.15, 0), c: BOOT },                    // boot shaft
       { g: xf(limb(0.012, 0.058, 0.058), 0, -SH + 0.14, 0), c: 0x0d0c0b }                // boot cuff
     ]);
@@ -177,35 +192,39 @@
       { g: rbox(0.07, 0.012, 0.09, 0.005, 0, -0.012, -0.05), c: 0x3a3630 }              // laces
     ]);
 
-    G.spine = merge([{ g: ell(0.155, 0.14, 0.1, 0, 0.09, 0), c: U, camo: 0.12 }]);
+    G.spine = merge([
+      { g: ell(0.182, 0.15, 0.13, 0, 0.09, 0), c: U, camo: 0.12 },
+      { g: ell(0.17, 0.012, 0.128, 0, 0.05, -0.01, [0.1, 0, 0]), c: U, k: 0.88 }             // fold across the waist
+    ]);
 
     // chest: ribcage, shoulders, neck, vest + kit
     const chest = [
-      { g: ell(0.188, 0.215, 0.128, 0, 0.1, 0), c: U, camo: 0.14 },
-      { g: ell(0.222, 0.08, 0.108, 0, 0.255, 0.0), c: U, camo: 0.14 },
-      { g: xf(limb(0.1, 0.044, 0.05), 0, 0.42, 0), c: skinRGB, k: 0.88 },               // neck
-      { g: ell(0.077, 0.03, 0.072, 0, 0.352, 0), c: U, k: 0.9 }                         // collar
+      { g: ell(0.205, 0.225, 0.148, 0, 0.1, 0), c: U, camo: 0.14 },
+      { g: ell(0.232, 0.092, 0.13, 0, 0.25, 0.0), c: U, camo: 0.14 },
+      { g: xf(limb(0.1, 0.044, 0.05), 0, 0.42, 0), c: SKIN_HEX, rgb: tone, k: 0.88 },               // neck
+      { g: ell(0.088, 0.036, 0.084, 0, 0.352, 0.004), c: U, k: 0.9 }                    // collar
     ];
+    for (const sx of [-1, 1]) chest.push({ g: ell(0.076, 0.078, 0.088, sx * (SHO_X - 0.018), SHO_Y - 0.035, 0), c: U, camo: 0.14 }); // shoulder: the sleeve meets the body in one curve
     if (V) {
-      chest.push({ g: rbox(0.31, 0.34, 0.07, 0.035, 0, 0.1, -0.118), c: V, camo: 0.08 });  // front plate
-      chest.push({ g: rbox(0.3, 0.33, 0.06, 0.03, 0, 0.1, 0.112), c: V, camo: 0.08 });    // back plate
-      chest.push({ g: ell(0.205, 0.09, 0.14, 0, -0.01, 0), c: V, k: 0.92 });               // cummerbund
-      chest.push({ g: rbox(0.14, 0.07, 0.014, 0.006, 0, 0.21, -0.158), c: V, k: 1.3 });   // admin panel
-      for (const sx of [-0.1, 0, 0.1]) chest.push({ g: rbox(0.075, 0.125, 0.06, 0.018, sx, -0.01, -0.17), c: V, k: 0.8 }); // mag pouches
-      chest.push({ g: rbox(0.055, 0.11, 0.045, 0.015, -0.15, 0.2, -0.135), c: 0x1f1f1f });     // radio
-      for (const sx of [-0.105, 0.105]) chest.push({ g: rbox(0.065, 0.04, 0.25, 0.016, sx, 0.325, 0), c: V, k: 1.05 }); // straps
+      chest.push({ g: rbox(0.33, 0.34, 0.07, 0.035, 0, 0.1, -0.135), c: V, camo: 0.08 });  // front plate
+      chest.push({ g: rbox(0.32, 0.33, 0.06, 0.03, 0, 0.1, 0.13), c: V, camo: 0.08 });    // back plate
+      chest.push({ g: ell(0.222, 0.09, 0.16, 0, -0.01, 0), c: V, k: 0.92 });               // cummerbund
+      chest.push({ g: rbox(0.14, 0.07, 0.014, 0.006, 0, 0.21, -0.175), c: V, k: 1.3 });   // admin panel
+      for (const sx of [-0.1, 0, 0.1]) chest.push({ g: rbox(0.075, 0.125, 0.06, 0.018, sx, -0.01, -0.188), c: V, k: 0.8 }); // mag pouches
+      chest.push({ g: rbox(0.055, 0.11, 0.045, 0.015, -0.155, 0.2, -0.152), c: 0x1f1f1f });     // radio
+      for (const sx of [-0.105, 0.105]) chest.push({ g: rbox(0.065, 0.04, 0.28, 0.016, sx, 0.33, 0), c: V, k: 1.05 }); // straps
     }
-    if (kit.has("antenna")) chest.push({ g: cyl(0.004, 0.006, 0.34, -0.15, 0.42, -0.13, [0, 0, 0.06], 5), c: 0x101010 });
+    if (kit.has("antenna")) chest.push({ g: cyl(0.004, 0.006, 0.34, -0.155, 0.42, -0.148, [0, 0, 0.06], 5), c: 0x101010 });
     if (kit.has("grenades")) for (const [x, y] of [[0.14, 0.06], [0.185, 0.1]]) {
-      chest.push({ g: ell(0.024, 0.036, 0.024, x, y, -0.195), c: 0x4a5a2c });
-      chest.push({ g: rbox(0.01, 0.014, 0.016, 0.004, x, y + 0.04, -0.195), c: 0x9a9a9a });
+      chest.push({ g: ell(0.024, 0.036, 0.024, x, y, -0.212), c: 0x4a5a2c });
+      chest.push({ g: rbox(0.01, 0.014, 0.016, 0.004, x, y + 0.04, -0.212), c: 0x9a9a9a });
     }
     if (kit.has("bandolier")) {
       const rz = 0.62, len = 0.56, dx = -Math.sin(rz), dy = Math.cos(rz);
-      chest.push({ g: rbox(0.045, len, 0.03, 0.012, 0, 0.1, -0.17, [0, 0, rz]), c: 0x3a2e1e });
-      for (let i = 0; i < 9; i++) { const t = (i / 8 - 0.5) * (len - 0.06); chest.push({ g: cylZ(0.0115, 0.045, dx * t, 0.1 + dy * t, -0.19, 6), c: 0xb08a30 }); }
+      chest.push({ g: rbox(0.045, len, 0.03, 0.012, 0, 0.1, -0.188, [0, 0, rz]), c: 0x3a2e1e });
+      for (let i = 0; i < 9; i++) { const t = (i / 8 - 0.5) * (len - 0.06); chest.push({ g: cylZ(0.0115, 0.045, dx * t, 0.1 + dy * t, -0.208, 6), c: 0xb08a30 }); }
     }
-    if (kit.has("satchel")) chest.push({ g: rbox(0.034, 0.52, 0.02, 0.009, 0, 0.1, -0.168, [0, 0, -0.55]), c: 0x5c4a30 });
+    if (kit.has("satchel")) chest.push({ g: rbox(0.034, 0.52, 0.02, 0.009, 0, 0.1, -0.186, [0, 0, -0.55]), c: 0x5c4a30 });
     if (kit.has("neckguard")) chest.push({ g: ell(0.118, 0.052, 0.1, 0, 0.365, -0.012), c: 0x2a2a30 });
     if (kit.has("rockets")) for (const sx of [-1, 1]) {
       chest.push({ g: cyl(0.032, 0.032, 0.42, sx * 0.09, 0.3, 0.3, [0, 0, 0.1 * sx], 10), c: 0x5a5f3a });
@@ -218,23 +237,29 @@
     }
     if (o.shoulder) for (const sx of [-1, 1]) chest.push({ g: ell(0.11, 0.058, 0.122, sx * 0.265, 0.3, 0, [0, 0, -sx * 0.25]), c: o.shoulder });
     if (!kit.has("rockets") && !kit.has("nopack")) {
-      chest.push({ g: rbox(0.29, 0.34, 0.13, 0.045, 0, 0.1, 0.2), c: o.pack || 0x3a3a2a, camo: 0.12 }); // assault pack
-      chest.push({ g: rbox(0.24, 0.09, 0.12, 0.03, 0, 0.3, 0.2), c: o.pack || 0x3a3a2a, k: 0.85 });     // pack flap
-      chest.push({ g: rbox(0.16, 0.012, 0.012, 0.005, 0, 0.18, 0.27), c: 0x1a1a1a });                    // buckle strap
-    } else if (kit.has("rockets")) chest.push({ g: rbox(0.27, 0.3, 0.1, 0.04, 0, 0.1, 0.2), c: o.pack || 0x3a3a2a, camo: 0.12 });
+      chest.push({ g: rbox(0.29, 0.34, 0.13, 0.045, 0, 0.1, 0.22), c: o.pack || 0x3a3a2a, camo: 0.12 }); // assault pack
+      chest.push({ g: rbox(0.24, 0.09, 0.12, 0.03, 0, 0.3, 0.22), c: o.pack || 0x3a3a2a, k: 0.85 });     // pack flap
+      chest.push({ g: rbox(0.16, 0.012, 0.012, 0.005, 0, 0.18, 0.29), c: 0x1a1a1a });                    // buckle strap
+    } else if (kit.has("rockets")) chest.push({ g: rbox(0.27, 0.3, 0.1, 0.04, 0, 0.1, 0.215), c: o.pack || 0x3a3a2a, camo: 0.12 });
     if (kit.has("hood")) chest.push({ g: ell(0.112, 0.07, 0.1, 0, 0.385, 0.045), c: U, k: 0.82 });
     G.chest = merge(chest);
 
     // sleeves, elbow pads, patch, gloves
-    const ua = [{ g: limb(UA, 0.058, 0.046, { bulge: 0.06, at: 0.4 }), c: U, camo: 0.14 }];
-    if (o.band) ua.push({ g: xf(limb(0.07, 0.057, 0.057), 0, -0.13, 0), c: o.band });
-    if (o.patch) for (const sx of [-1, 1]) ua.push({ g: rbox(0.012, 0.06, 0.05, 0.004, sx * 0.057, -0.1, 0), c: o.patch });
+    const ua = [
+      { g: limb(UA, 0.074, 0.062, { bulge: 0.05, at: 0.45, seg: 14 }), c: U, camo: 0.14 },
+      { g: ell(0.066, 0.058, 0.07, 0, -UA + 0.01, 0.004), c: U, camo: 0.13, k: 0.95 },       // sleeve gathered at the elbow
+      { g: ell(0.072, 0.008, 0.074, 0, -0.2, 0, [0, 0, 0.15]), c: U, k: 0.86 }               // fold
+    ];
+    if (o.band) ua.push({ g: xf(limb(0.07, 0.073, 0.073), 0, -0.13, 0), c: o.band });
+    if (o.patch) for (const sx of [-1, 1]) ua.push({ g: rbox(0.012, 0.06, 0.05, 0.004, sx * 0.073, -0.1, 0), c: o.patch });
     G.upperArm = merge(ua);
     const fa = [
-      { g: limb(FA, 0.046, 0.034, { bulge: 0.08, at: 0.3 }), c: U, camo: 0.14 },
-      { g: xf(limb(0.05, 0.036, 0.036), 0, -FA + 0.05, 0), c: GLOVE }
+      { g: limb(FA, 0.062, 0.05, { bulge: 0.05, at: 0.35, seg: 14 }), c: U, camo: 0.14 },
+      { g: ell(0.064, 0.058, 0.066, 0, 0.0, 0.002), c: U, camo: 0.13 },                       // elbow: rounds the joint
+      { g: xf(limb(0.035, 0.054, 0.054), 0, -FA + 0.075, 0), c: U, k: 0.85 },               // sleeve cuff
+      { g: xf(limb(0.05, 0.037, 0.036), 0, -FA + 0.05, 0), c: GLOVE }
     ];
-    if (o.rifle !== false) fa.push({ g: ell(0.05, 0.05, 0.05, 0, 0.0, 0.004), c: 0x2c2a26 });  // elbow pad
+    if (o.rifle !== false) fa.push({ g: ell(0.066, 0.06, 0.05, 0, -0.01, 0.03), c: 0x2c2a26 });  // elbow pad
     G.foreArm = merge(fa);
     G.hand = merge([
       { g: rbox(0.062, 0.05, 0.095, 0.022, 0, 0, 0), c: GLOVE },
@@ -245,7 +270,7 @@
     // ---- face (skin material, tinted by the soldier's tone)
     const stubble = tok.has("stubble");
     const masked = tok.has("mask");
-    const sk = (g, k = 1) => ({ g, c: tone, k });
+    const sk = (g, k = 1) => ({ g, c: 0xffffff, rgb: tone, k }); // skin material is SKIN_HEX; the vertex colour tints it
     const skin = [
       sk(ell(0.088, 0.108, 0.1, 0, 0, 0)),
       sk(ell(0.072, 0.068, 0.08, 0, -0.06, -0.024), stubble ? 0.8 : 0.98),                // jaw
@@ -353,25 +378,35 @@
 
   // ---------------------------------------------------------------------------------- weapons
   const weaponGeo = {};
-  function rifleGeometry() {
-    if (weaponGeo.rifle) return weaponGeo.rifle;
+  const MAG_PART = () => ({ g: rbox(0.03, 0.15, 0.052, 0.012, 0, -0.115, -0.42, [-0.16, 0, 0]), c: 0x1c1c1e });
+  function magGeometry() { // the rifle magazine on its own (first-person reloads)
+    if (!weaponGeo.mag) weaponGeo.mag = merge([MAG_PART()]);
+    return weaponGeo.mag;
+  }
+  function pistolMagGeometry() {
+    if (!weaponGeo.pmag) weaponGeo.pmag = merge([{ g: rbox(0.024, 0.09, 0.03, 0.008, 0, -0.065, -0.014, [0.18, 0, 0]), c: 0x101010 }]);
+    return weaponGeo.pmag;
+  }
+  function rifleGeometry(noMag) {
+    const key = noMag ? "rifleNoMag" : "rifle";
+    if (weaponGeo[key]) return weaponGeo[key];
     const dk = 0x1c1c1e, gr = 0x2d2e30, tan = 0x6b6247;
     // origin: centre of the butt plate, barrel along -z
-    weaponGeo.rifle = merge([
+    weaponGeo[key] = merge([
       { g: rbox(0.04, 0.085, 0.2, 0.014, 0, -0.012, -0.1), c: dk },                    // stock
       { g: rbox(0.044, 0.1, 0.02, 0.008, 0, -0.012, 0.0), c: 0x101010 },               // butt pad
       { g: rbox(0.052, 0.09, 0.3, 0.016, 0, 0, -0.36), c: gr },                         // receiver
       { g: rbox(0.036, 0.04, 0.09, 0.012, 0, 0.065, -0.32), c: dk },                   // optic
       { g: rbox(0.03, 0.025, 0.012, 0.006, 0, 0.068, -0.272), c: 0x0a0a0a },            // optic rear lens
       { g: rbox(0.034, 0.105, 0.042, 0.013, 0, -0.085, -0.3, [0.32, 0, 0]), c: dk },   // pistol grip
-      { g: rbox(0.03, 0.15, 0.052, 0.012, 0, -0.115, -0.42, [-0.16, 0, 0]), c: dk },   // magazine
+      ...(noMag ? [] : [MAG_PART()]),                                                    // magazine
       { g: rbox(0.06, 0.066, 0.26, 0.02, 0, 0, -0.62), c: tan, k: 0.95 },              // handguard
       { g: rbox(0.026, 0.07, 0.034, 0.01, 0, -0.065, -0.62), c: dk },                  // vertical foregrip
       { g: cylZ(0.0115, 0.16, 0, 0.008, -0.82, 8), c: 0x0d0d0d },                       // barrel
       { g: cylZ(0.017, 0.06, 0, 0.008, -0.89, 8), c: 0x111111 },                        // flash hider
       { g: rbox(0.012, 0.04, 0.012, 0.004, 0, 0.04, -0.8), c: 0x111111 }                // front sight
     ]);
-    return weaponGeo.rifle;
+    return weaponGeo[key];
   }
   function pistolGeometry() {
     if (weaponGeo.pistol) return weaponGeo.pistol;
@@ -769,5 +804,121 @@
     }
   }
 
-  global.SoldierRig = { build, version: 2, kit: { xf, ell, rbox, limb, cyl, cylZ, merge, mottle } };
+  // ---------------------------------------------------------------------------------- first-person viewmodel
+  // Weapon + gloved hands + sleeves, parented to the camera. Everything is built at half size and half distance
+  // (looks identical on screen) so the gun never pokes through a wall in front of you.
+  //   const vm = SoldierRig.viewModel(look); camera.add(vm.root);
+  //   vm.update(dt, { weapon, reload (0..1 or -1), swap (0..1), melee (0..1, -1 idle), speed, aim, javAmmo }); vm.kick();
+  function viewModel(look) {
+    const M = mats(), U = look.uniform || 0x56753f, GLOVE = 0x2a2620; // dark gloves read against the tan handguard
+    const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; return m; };
+    const root = new THREE.Group();
+    root.scale.setScalar(0.5);
+    const hold = new THREE.Group(); // sway / bob / recoil / swap offsets
+    root.add(hold);
+    const handGeo = merge([
+      { g: rbox(0.066, 0.054, 0.1, 0.024, 0, 0, 0), c: GLOVE },
+      { g: ell(0.021, 0.023, 0.052, 0.038, 0.0, -0.012), c: GLOVE, k: 1.1 },
+      { g: rbox(0.06, 0.013, 0.032, 0.005, 0, 0.024, 0.03), c: 0x3a3732 }
+    ]);
+    const armGeo = merge([ // wrist (y=0) up the forearm to past the elbow, in a loose sleeve with a cuff
+      { g: xf(limb(0.3, 0.058, 0.046, { bulge: 0.05, at: 0.35, seg: 14 }), 0, 0, 0, Math.PI), c: U, camo: 0.14 },
+      { g: xf(limb(0.035, 0.055, 0.055), 0, 0.075, 0, Math.PI), c: U, k: 0.85 },
+      { g: xf(limb(0.05, 0.038, 0.037), 0, 0.0, 0, Math.PI), c: GLOVE }
+    ]);
+    // a hand with its forearm trailing back toward the elbow (dir, in the hand's parent space)
+    function arm(dir) {
+      const g = new THREE.Group();
+      const h = mk(handGeo, M.cloth); g.add(h);
+      const a = mk(armGeo, M.cloth);
+      a.quaternion.setFromUnitVectors(new V3(0, 1, 0), new V3(...dir).normalize());
+      a.position.set(0, -0.005, 0.03);
+      g.add(a);
+      return g;
+    }
+    const W = {};
+    // rifle: butt at the origin, barrel along -z
+    {
+      const g = new THREE.Group();
+      g.add(mk(rifleGeometry(true), M.gear));
+      const mag = mk(magGeometry(), M.gear); g.add(mag);
+      const rh = arm([0.35, -0.85, 0.3]); rh.position.set(0, -0.078, -0.3); rh.rotation.x = 0.35; g.add(rh);
+      const lh = arm([-0.5, -0.86, -0.05]); lh.position.set(-0.045, -0.03, -0.6); lh.rotation.set(0.1, 0, 1.0); g.add(lh);
+      W.rifle = { g, mag, lh, rest: { p: [0.19, -0.235, -0.12], r: [-0.02, 0.05, 0] }, aim: { p: [0.1, -0.15, 0.06], r: [0, 0.02, 0] }, grip: [-0.045, -0.03, -0.6], magAt: [0, 0, 0], magHand: [0, -0.17, -0.43] };
+    }
+    {
+      const g = new THREE.Group();
+      g.add(mk(pistolGeometry(), M.gear));
+      const mag = mk(pistolMagGeometry(), M.gear); g.add(mag);
+      const rh = arm([0.25, -0.8, 0.55]); rh.position.set(0, -0.052, -0.016); rh.rotation.x = 0.18; g.add(rh);
+      const lh = arm([-0.45, -0.88, 0.1]); lh.position.set(-0.03, -0.07, -0.03); lh.rotation.set(0.1, 0, 0.7); g.add(lh);
+      W.pistol = { g, mag, lh, rest: { p: [0.17, -0.2, -0.42], r: [-0.04, 0.08, 0] }, aim: { p: [0.06, -0.15, -0.36], r: [0, 0.02, 0] }, grip: [-0.03, -0.07, -0.03], magAt: [0, 0, 0], magHand: [0, -0.12, -0.02] };
+    }
+    {
+      const g = new THREE.Group();
+      g.add(mk(shovelGeometry(), M.gear));
+      const rh = arm([0.3, -0.9, 0.3]); rh.position.set(0, -0.02, -0.1); g.add(rh);
+      const lh = arm([-0.35, -0.9, 0.25]); lh.position.set(0, -0.02, -0.38); g.add(lh);
+      W.shovel = { g, lh, rest: { p: [0.24, -0.3, -0.05], r: [0.75, 0.3, 0.3] }, aim: { p: [0.24, -0.3, -0.05], r: [0.75, 0.3, 0.3] }, grip: [0, -0.02, -0.38] };
+    }
+    {
+      const g = new THREE.Group();
+      const jg = javelinGeometry();
+      const tube = mk(jg.tube, M.gear);
+      g.add(mk(jg.launcher, M.gear)); g.add(tube);
+      const rh = arm([0.3, -0.9, 0.3]); rh.position.set(0, -0.12, -0.05); g.add(rh);
+      const lh = arm([-0.35, -0.9, 0.25]); lh.position.set(0, -0.1, -0.42); g.add(lh);
+      W.javelin = { g, tube, lh, rest: { p: [0.34, -0.2, 0.25], r: [0.02, 0.04, 0] }, aim: { p: [0.34, -0.2, 0.25], r: [0.02, 0.04, 0] }, grip: [0, -0.1, -0.42] };
+    }
+    for (const k in W) { W[k].g.visible = false; hold.add(W[k].g); }
+    const st = { t: 0, rec: 0, cur: null, aim: 0 };
+    const ease = (a, b, t) => sstep((t - a) / (b - a));
+    function update(dt, s) {
+      st.t += dt;
+      st.rec = Math.max(0, st.rec - dt * 9);
+      const meleeOn = s.melee >= 0;
+      const key = meleeOn ? "shovel" : s.weapon;
+      if (key !== st.cur) { for (const k in W) W[k].g.visible = k === key; st.cur = key; }
+      const w = W[key];
+      if (!w) return;
+      st.aim += ((s.aim ? 1 : 0) - st.aim) * Math.min(1, dt * 10);
+      const P = w.rest.p.map((v, i) => lerp(v, w.aim.p[i], st.aim)), R = w.rest.r.map((v, i) => lerp(v, w.aim.r[i], st.aim));
+      w.g.position.set(...P);
+      w.g.rotation.set(...R);
+      // walk bob + idle breathing
+      const sp = clamp((s.speed || 0) / 6, 0, 1), ph = st.t * (6 + sp * 5);
+      let bx = Math.sin(ph) * 0.012 * sp + Math.sin(st.t * 1.3) * 0.002, by = -Math.abs(Math.cos(ph)) * 0.012 * sp + Math.sin(st.t * 1.9) * 0.003;
+      let rx = st.rec * 0.09, rz = 0, py = 0, pz = st.rec * 0.05;
+      // weapon swap: dip out of view and back
+      if (s.swap > 0) { py -= sstep(s.swap) * 0.35; rx -= sstep(s.swap) * 0.6; }
+      // reload: tilt the gun over, pull the magazine down and out of view, push a new one up, hand back on the grip
+      const r = s.reload;
+      if (w.mag) {
+        w.mag.visible = true;
+        w.mag.position.set(0, 0, 0);
+        w.lh.position.set(...w.grip);
+      }
+      if (r >= 0 && w.mag) {
+        const tilt = ease(0, 0.18, r) * (1 - ease(0.82, 1, r));
+        rz += tilt * 0.55; rx += tilt * -0.18; py += tilt * 0.03;
+        let my = 0;
+        if (r < 0.42) my = -ease(0.28, 0.42, r) * 0.5;          // old mag drops away
+        else if (r < 0.5) w.mag.visible = false;
+        else my = -(1 - ease(0.5, 0.7, r)) * 0.4;                // new mag rises into the well
+        w.mag.position.y = my;
+        // left hand: grip -> magazine -> follows it down/up -> back to the grip
+        const toMag = ease(0.12, 0.28, r) * (1 - ease(0.72, 0.88, r));
+        const hx = lerp(w.grip[0], w.magHand[0], toMag), hy = lerp(w.grip[1], w.magHand[1], toMag) + (r > 0.28 && r < 0.72 ? my : 0), hz = lerp(w.grip[2], w.magHand[2], toMag);
+        w.lh.position.set(hx, hy, hz);
+      }
+      if (key === "shovel" && meleeOn) { const m = s.melee; rx += -1.1 * Math.sin(m * Math.PI); rz += 0.6 * Math.sin(m * Math.PI); bx -= 0.12 * Math.sin(m * Math.PI); }
+      if (w.tube) w.tube.visible = s.javAmmo > 0;
+      hold.position.set(bx, by + py, pz);
+      hold.rotation.set(rx, 0, rz);
+    }
+    function kick() { st.rec = 1; }
+    return { root, update, kick };
+  }
+
+  global.SoldierRig = { build, viewModel, version: 2, kit: { xf, ell, rbox, limb, cyl, cylZ, merge, mottle } };
 })(window);

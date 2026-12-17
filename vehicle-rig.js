@@ -5,7 +5,7 @@
 //   VehicleRig.apc()                  -> { root, hull, wheels, turret, gun, muzzle, animate(dt, speed) }   (Bradley-style IFV)
 //   VehicleRig.tank()                 -> { root, hull, wheels, turret, gun, muzzle, muzzle2, animate }      (Abrams-style MBT)
 //   VehicleRig.enemyTank(boss)        -> { group, muzzle, animate }  (T-72-style, added to the game's `body`)
-//   VehicleRig.boss(body, kind, opts) -> { muzzle, animate }  kind: washer | desant | terminator
+//   VehicleRig.boss(body, kind, opts) -> { muzzle, turret, animate[, shell, frame] }  kind: washer | desant | terminator | hedgehog
 (function (global) {
   "use strict";
   const THREE = global.THREE, K = global.SoldierRig.kit;
@@ -188,7 +188,7 @@
     for (const sx of [-1, 1]) {
       parts.push(B(0.16, 0.75, 3.6, 0.04, sx * 1.52, 1.62, 1.25, OL, { rot: [0, 0, sx * 0.28], camo: 0.12 }));       // sloped upper side
       for (let i = 0; i < 5; i++) parts.push(B(0.11, 0.62, 1.02, 0.03, sx * 2.14, 1.06, -2.4 + i * 1.12, i % 2 ? OL : TAN, { camo: 0.14 })); // side skirt plates
-      parts.push(B(0.14, 0.12, 1.2, 0.03, sx * 1.8, 1.42, -3.2, OL, { rot: [0.05, 0, 0] }));                         // front fender
+      parts.push(B(0.68, 0.06, 1.25, 0.02, sx * 1.78, 1.2, -3.1, OL, { rot: [-0.08, 0, 0], camo: 0.1 }));            // front fender: a plate from the hull edge out over the track
       parts.push(CZ(0.085, 0.07, sx * 1.15, 1.05, -3.77, 0xe0d9a8));                                                // headlight
       parts.push(B(0.18, 0.12, 0.1, 0.03, sx * 1.15, 1.18, -3.74, BLK));
       parts.push(B(0.12, 0.2, 0.1, 0.03, sx * 0.8, 0.8, -3.74, MET));                                               // tow hook
@@ -196,7 +196,7 @@
       parts.push(B(0.14, 0.1, 0.08, 0.02, sx * 0.9, 1.72, 3.38, 0xaa2222));                                          // tail lights
     }
     for (let i = 0; i < 6; i++) parts.push(B(0.9, 0.03, 0.09, 0.01, 0.85, 2.17, 1.95 + i * 0.2, DK)); // engine louvres
-    parts.push(B(1.0, 0.18, 0.18, 0.04, 0, 2.05, -3.55, OL, { rot: [0.3, 0, 0] }));                      // trim vane
+    parts.push(B(1.6, 0.1, 0.42, 0.03, 0, 1.18, -3.32, OL, { rot: [-0.32, 0, 0] }));                     // trim vane, folded flat on the glacis
     hull.add(M(parts));
     // tracks, road wheels, idler, sprocket
     const anim = undercarriage(hull, {
@@ -362,7 +362,144 @@
     const muzzle = new THREE.Object3D();
     muzzle.position.set(0, 0.15, -5.3);
     tur.add(muzzle);
-    return { group, muzzle, animate: makeAnimate(anim) };
+    return { group, muzzle, turret: tur, animate: makeAnimate(anim) };
+  }
+
+  // ======================================================================= "hedgehog" / turtle-shell armour
+  // A welded steel shed over the tank (cope-cage evolved into a full enclosure), sheeted in dark green camo
+  // and bristling with bundles of unwound cable strands to catch FPV drones. Every panel is its own mesh so
+  // the game can knock pieces off as the boss takes damage.
+  const _up = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _d = new THREE.Vector3();
+  function lcg(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+  function strand(parts, x, y, z, dx, dy, dz, len, c) {
+    const g = new THREE.CylinderGeometry(0.008, 0.02, len, 3, 1);
+    g.translate(0, len / 2, 0);
+    _d.set(dx, dy, dz).normalize();
+    _q.setFromUnitVectors(_up, _d);
+    g.applyQuaternion(_q);
+    g.translate(x, y, z);
+    parts.push({ g, c });
+  }
+  // a bundle of wire strands fanning out of one welded point, roughly along normal n
+  function tuft(parts, R, x, y, z, nx, ny, nz, n = 9) {
+    for (let i = 0; i < n; i++) {
+      const sp = 0.75;
+      strand(parts, x, y, z, nx + (R() - 0.5) * sp * 2, ny + (R() - 0.5) * sp * 2 + 0.15, nz + (R() - 0.5) * sp * 2, 0.45 + R() * 0.6, R() < 0.35 ? 0x80705a : 0x5c5d55);
+    }
+    parts.push(CY(0.05, 0.06, 0.06, x, y, z, 0x2a2b28, { seg: 6 }));
+  }
+  const SHELL_C = 0x6d8247, RIB_C = 0x4a5833;
+  // one sheet panel: a thin camo box in its own local frame, with ribs and wire tufts, placed/rotated as a mesh
+  function shellPanel(w, h, R, o = {}) {
+    const parts = [B(w, h, 0.07, 0.02, 0, 0, 0, o.c || SHELL_C, { camo: 0.3 })];
+    for (const fx of [-0.5, 0, 0.5]) parts.push(B(0.06, h * 0.96, 0.1, 0.015, fx * w * 0.92, 0, 0.03, RIB_C));
+    parts.push(B(w * 0.96, 0.06, 0.1, 0.015, 0, h * 0.3, 0.03, RIB_C));
+    if (R() < 0.6) parts.push(B(w * (0.3 + R() * 0.3), h * (0.25 + R() * 0.3), 0.075, 0.02, (R() - 0.5) * w * 0.5, (R() - 0.5) * h * 0.4, 0.01, [0x4f6034, 0x858a58, 0x6e6444][Math.floor(R() * 3)], { camo: 0.5 })); // patched sheet (brown / khaki camo blotches)
+    const nT = o.tufts === undefined ? Math.max(2, Math.round(w * h * 1.3)) : o.tufts;
+    for (let i = 0; i < nT; i++) tuft(parts, R, (R() - 0.5) * w * 0.85, (R() - 0.5) * h * 0.8, 0.05, 0, 0, 1, 7 + Math.floor(R() * 5));
+    const m = M(parts);
+    if (o.pos) m.position.set(...o.pos);
+    if (o.rot) m.rotation.set(...o.rot);
+    m.userData.shell = true;
+    return m;
+  }
+  function gable(W, h, R) { // triangular end piece under the roof ridge
+    const sh = new THREE.Shape();
+    sh.moveTo(-W, 0); sh.lineTo(W, 0); sh.lineTo(0, h); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: false });
+    g.translate(0, 0, -0.035);
+    const parts = [{ g, c: SHELL_C, camo: 0.3 }];
+    for (let i = 0; i < 2; i++) tuft(parts, R, (R() - 0.5) * W * 0.8, h * 0.3, 0.05, 0, 0.2, 1, 8);
+    const m = M(parts);
+    m.userData.shell = true;
+    return m;
+  }
+
+  function hedgehog(body) {
+    const R = lcg(7331);
+    const hullC = 0x5e5543;
+    const anim = enemyHull(body, hullC, { accent: 0x7a2a2a });
+    const tur = new THREE.Group();
+    tur.position.set(0, 1.9, 0.3);
+    body.add(tur);
+    domeTurret(tur, hullC, { era: 0x4a4a3c });
+    const muzzle = new THREE.Object3D();
+    muzzle.position.set(0, 0.15, -5.3);
+    tur.add(muzzle);
+
+    const shell = [], frame = [];
+    // --- the shed on the turret (rotates with it, like the real ones)
+    const W = 2.45, F = -2.9, Rr = 3.3, E = 0.95, T = 2.05, Y0 = -0.15;
+    const segs = 3, segL = (Rr - F) / segs;
+    const a = Math.atan2(T - E, W), L = Math.hypot(W, T - E);
+    for (let i = 0; i < segs; i++) {
+      const zc = F + segL * (i + 0.5);
+      for (const sx of [-1, 1]) {
+        // roof slope: panel's local +z (its outer face) must point up and out
+        const rp = shellPanel(L + 0.08, segL * 0.96, R);
+        rp.position.set(sx * W / 2, (E + T) / 2 + 0.04, zc);
+        rp.rotation.set(-Math.PI / 2, 0, 0); // face up first, then tilt toward the side
+        rp.rotation.order = "ZXY";
+        rp.rotation.z = -sx * a;
+        tur.add(rp);
+        shell.push(rp);
+        // side wall
+        const wp = shellPanel(segL * 0.96, E - Y0, R);
+        wp.position.set(sx * W, (E + Y0) / 2, zc);
+        wp.rotation.y = sx * Math.PI / 2;
+        tur.add(wp);
+        shell.push(wp);
+      }
+    }
+    // front wall with a slot for the gun, and the rear wall
+    const sideW = W - 0.38;
+    for (const sx of [-1, 1]) {
+      const fp = shellPanel(sideW, E - Y0, R);
+      fp.position.set(sx * (0.38 + sideW / 2), (E + Y0) / 2, F);
+      fp.rotation.y = Math.PI;
+      tur.add(fp); shell.push(fp);
+    }
+    { const tp = shellPanel(0.8, E - 0.5, R, { tufts: 1 }); tp.position.set(0, (E + 0.5) / 2, F); tp.rotation.y = Math.PI; tur.add(tp); shell.push(tp); }
+    for (const sx of [-1, 1]) {
+      const bp = shellPanel(W, E - Y0, R);
+      bp.position.set(sx * W / 2, (E + Y0) / 2, Rr);
+      tur.add(bp); shell.push(bp);
+    }
+    { const g = gable(W, T - E, R); g.position.set(0, E, F); g.rotation.y = Math.PI; tur.add(g); shell.push(g); }
+    { const g = gable(W, T - E, R); g.position.set(0, E, Rr); tur.add(g); shell.push(g); }
+    // welded frame: posts, eaves, ridge and rafters (falls apart last)
+    const BAR = 0x3a3f32;
+    for (const half of [0, 1]) {
+      const z0 = half ? (F + Rr) / 2 : F, z1 = half ? Rr : (F + Rr) / 2, zm = (z0 + z1) / 2, zl = z1 - z0;
+      const p = [];
+      for (const sx of [-1, 1]) {
+        p.push(B(0.09, 0.09, zl, 0.02, sx * W, E, zm, BAR));                      // eave beam
+        p.push(B(0.09, 0.09, zl, 0.02, sx * W, Y0, zm, BAR));                     // sill
+        for (const zz of [z0, z1]) {
+          p.push(B(0.09, E - Y0, 0.09, 0.02, sx * W, (E + Y0) / 2, zz, BAR));     // post
+          p.push(B(L, 0.09, 0.09, 0.02, sx * W / 2, (E + T) / 2, zz, BAR, { rot: [0, 0, -sx * a] })); // rafter
+        }
+      }
+      p.push(B(0.1, 0.1, zl, 0.02, 0, T, zm, BAR));                               // ridge beam
+      for (let i = 0; i < 3; i++) tuft(p, R, (R() - 0.5) * 0.4, T + 0.05, z0 + R() * zl, 0, 1, 0, 10); // wire on the ridge
+      const fm = M(p);
+      fm.userData.shell = true;
+      fm.userData.frame = -Y0; // height of its lowest bar below its origin (it lands upright on that)
+      tur.add(fm);
+      frame.push(fm);
+    }
+    // --- skirts bolted to the hull sides and a sloped plate over the nose
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const sp = shellPanel(2.5, 1.15, R);
+        sp.position.set(sx * 2.62, 1.0, -2.55 + i * 2.55);
+        sp.rotation.y = sx * Math.PI / 2;
+        body.add(sp); shell.push(sp);
+      }
+    }
+    { const np = shellPanel(5.1, 1.2, R); np.position.set(0, 1.15, -4.15); np.rotation.set(-0.5, Math.PI, 0); np.rotation.order = "YXZ"; body.add(np); shell.push(np); }
+    { const rp = shellPanel(5.1, 1.0, R); rp.position.set(0, 1.05, 3.95); body.add(rp); shell.push(rp); }
+    return { muzzle, turret: tur, shell, frame, animate: makeAnimate(anim) };
   }
 
   // ======================================================================= boss vehicles
@@ -388,10 +525,11 @@
   function boss(body, kind, opts = {}) {
     const muzzle = new THREE.Object3D();
     const DK = 0x1d1d1f, STEEL = 0x3c4144;
-    let anim;
+    let anim, tur = null;
+    if (kind === "hedgehog") return hedgehog(body);
     if (kind === "washer") {
       anim = enemyHull(body, 0x6a5a40, { accent: 0x4a3a28, camo: 0.2 });
-      const tur = new THREE.Group();
+      tur = new THREE.Group();
       tur.position.set(0, 1.9, 0.3);
       body.add(tur);
       tur.add(M([EL(1.25, 0.42, 1.5, 0, 0.08, 0, 0x6a5a40, { camo: 0.2, ws: 20 }), CY(1.15, 1.18, 0.2, 0, -0.28, 0, 0x6a5a40, { seg: 20 }), CZ(0.14, 4.0, 0, 0.1, -3.0, DK, { seg: 12 }), CZ(0.18, 0.3, 0, 0.1, -4.6, DK), B(0.8, 0.5, 0.5, 0.1, 0, 0.1, -1.4, DK)]));
@@ -403,7 +541,7 @@
       body.add(M([B(0.06, 0.06, 5.5, 0.02, 0, 3.1, 0, 0x2a2a2a), B(3.4, 0.06, 0.06, 0.02, 0, 3.1, -0.8, 0x2a2a2a), B(0.05, 0.9, 0.05, 0.015, -1.8, 2.8, 1.4, 0x2a2a2a)])); // ratchet straps
     } else if (kind === "desant") {
       anim = enemyHull(body, 0x5d6a45, { accent: 0x3a4a2a, camo: 0.22 });
-      const tur = new THREE.Group();
+      tur = new THREE.Group();
       tur.position.set(0, 1.95, 0.4);
       body.add(tur);
       domeTurret(tur, 0x5d6a45);
@@ -428,7 +566,7 @@
       anim = enemyHull(body, 0x5c6a58, { accent: 0x8a2028, camo: 0.2, skirts: true });
       body.add(M([B(3.0, 0.14, 1.2, 0.04, 0, 1.64, -2.4, STEEL)]));
       for (const sx of [-1, 1]) body.add(M([CZ(0.13, 1.4, sx * 0.7, 1.6, -3.7, STEEL), CZ(0.05, 1.4, sx * 0.7, 1.6, -4.5, DK)])); // hull grenade launchers
-      const tur = new THREE.Group();
+      tur = new THREE.Group();
       tur.position.set(0, 1.95, 0.3);
       body.add(tur);
       const tp = [
@@ -451,7 +589,7 @@
       }
       body.add(M([CY(0.02, 0.03, 2.0, 1.2, 4.0, 2.6, DK, { seg: 6 })]));
     }
-    return { muzzle, animate: makeAnimate(anim) };
+    return { muzzle, turret: tur, animate: makeAnimate(anim) };
   }
 
   global.VehicleRig = { apc, tank, enemyTank, boss, version: 1 };

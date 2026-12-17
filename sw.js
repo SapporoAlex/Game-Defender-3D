@@ -1,6 +1,6 @@
 // Service worker: makes the game installable and playable offline.
 // Network-first, so a new deploy is picked up straight away; the cache is the fallback when offline.
-const CACHE = "defender-v7";
+const CACHE = "defender-v8";
 const CORE = [
   "./",
   "index.html",
@@ -17,6 +17,7 @@ const CORE = [
   "assets/icon-maskable-512.png",
   "assets/apple-touch-icon.png",
   "assets/favicon-32.png",
+  "assets/poster-face.jpg",
   "assets/levels/lv1.jpg", "assets/levels/lv2.jpg", "assets/levels/lv3.jpg", "assets/levels/lv4.jpg", "assets/levels/lv5.jpg"
 ];
 

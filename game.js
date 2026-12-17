@@ -21,13 +21,16 @@
     rpg: { hp: 90, speed: 3.1, range: 75, dmg: 8, vehMul: 7, rocket: true, rate: 2.4, spread: 0.03, scale: 1, breach: 1, burst: true, splash: 22 },
     warlord: { hp: 3000, speed: 1.6, range: 90, dmg: 18, vehMul: 3, rate: 0.18, spread: 0.035, scale: 1.8, r: 3.0, h: 3.9, vehicle: true, look: "desant", armor: 0.4, breach: 15, boss: true, splash: 30 },
     tankE: { hp: 900, speed: 2.4, range: 95, dmg: 30, splash: 45, vehMul: 2.5, rocket: true, rate: 2.2, spread: 0.02, scale: 1.2, r: 2.3, h: 2.4, vehicle: true, armor: 0.15, breach: 6 },
-    overlord: { hp: 3200, speed: 1.4, range: 110, dmg: 36, splash: 60, vehMul: 2.2, rocket: true, rate: 1.5, spread: 0.02, scale: 1.6, r: 3.3, h: 3.6, vehicle: true, look: "terminator", armor: 0.12, modelScale: 1.1, boss: true, breach: 20 }
+    overlord: { hp: 3200, speed: 1.4, range: 110, dmg: 36, splash: 60, vehMul: 2.2, rocket: true, rate: 1.5, spread: 0.02, scale: 1.6, r: 3.3, h: 3.6, vehicle: true, look: "terminator", armor: 0.12, modelScale: 1.1, boss: true, breach: 20 },
+    // turtle-shell "hedgehog" tank: the cage soaks up bullets and blasts (shell = blast multiplier while fully
+    // caged); mines go in under it. Protection drops as panels are knocked off.
+    hedgehog: { hp: 3400, speed: 1.5, range: 100, dmg: 34, splash: 50, vehMul: 2.5, rocket: true, rate: 2.0, spread: 0.02, scale: 1.5, r: 3.1, h: 4.2, vehicle: true, look: "hedgehog", armor: 0.03, shell: 0.26, mineMul: 2.2, modelScale: 1.12, boss: true, breach: 20 }
   };
 
   const LEVELS = [
     {
       name: "Level 1 — Field", short: "Field", theme: "field", lineHp: 20, squadStart: 2, maxSquad: 2, reinforcements: 1, vehicle: null, drones: false, bossName: "THE WASHING MACHINE TANK",
-      desc: "Daylight farmland with ruins, ridges and tall grass. Riflemen, knife runners, heavies and enemy tanks. You and 2 squadmates, rifle, pistol, grenades and mines. Boss: the Washing Machine Tank.",
+      desc: "Daylight farmland with ruins, ridges and tall grass. Riflemen, knife runners, heavies and enemy tanks. Boss: the Washing Machine Tank.",
       waves: [
         { rifle: 8 },
         { rifle: 10, runner: 4, tankE: 1 },
@@ -39,7 +42,7 @@
     },
     {
       name: "Level 2 — Mud", short: "Mud", theme: "mud", lineHp: 25, squadStart: 2, maxSquad: 2, reinforcements: 1, vehicle: "apc", drones: false, bossName: "THE WARLORD — INFANTRY TANK",
-      desc: "Rain-soaked, cratered mud. RPG teams and enemy tanks in most waves. You get a Bradley APC with a 25mm gun and a digital gunner sight. 2 squadmates. Boss: the Warlord infantry tank.",
+      desc: "Rain-soaked, cratered mud. RPG teams and enemy tanks in most waves. Boss: the Warlord infantry tank.",
       waves: [
         { rifle: 10, runner: 4, tankE: 1 },
         { rifle: 12, runner: 6, rpg: 2, tankE: 1 },
@@ -52,7 +55,7 @@
     },
     {
       name: "Level 3 — Night Raid", short: "Night Raid", theme: "night", night: true, lineHp: 30, squadStart: 2, maxSquad: 2, reinforcements: 1, vehicle: null, drones: true, bossName: "SNIPERS",
-      desc: "Pitch-black field with tall grass. Night vision goggles, strike drones and a bomber drone. 2 squadmates. Final wave: six snipers hunting for a clear shot while knife runners keep charging.",
+      desc: "Pitch-black field with tall grass. Final wave: six snipers hunting for a clear shot while knife runners keep charging.",
       waves: [
         { rifle: 10, runner: 5 },
         { rifle: 12, runner: 6, heavy: 1 },
@@ -64,7 +67,7 @@
     },
     {
       name: "Level 4 — Snow", short: "Snow", theme: "snow", lineHp: 30, squadStart: 6, reinforcements: 2, vehicle: "tank", drones: true, enemyDrones: true, bossName: "THE TERMINATOR",
-      desc: "Frozen field in falling snow. Enemy tank columns and kamikaze drones. You get a main battle tank, strike drones, a bomber drone and a full squad. Boss: the Terminator.",
+      desc: "Frozen field in falling snow. Enemy tank columns and kamikaze drones. Boss: the Terminator.",
       // vehicle counts are not multiplied by ENEMY_MULT (these were doubled to keep the old totals)
       waves: [
         { rifle: 12, runner: 6, heavy: 1 },
@@ -77,8 +80,8 @@
       boss: { overlord: 1, tankE: 4, rifle: 10, heavy: 3, rpg: 4 }
     },
     {
-      name: "Level 5 — Road", short: "Road", theme: "road", road: true, lineHp: 30, squadStart: 6, reinforcements: 2, vehicle: "tank", drones: true, enemyDrones: true, bossName: "THE ARMOURED COLUMN",
-      desc: "Overcast grassland cut by a ruined road, a stream and a concrete bridge, with woods at the far end. Enemy tanks drive the road over the bridge; snipers, infantry and FPV drones everywhere. Same kit as the snow level. Boss: all three boss tanks at once.",
+      name: "Level 5 — Road", short: "Road", theme: "road", road: true, lineHp: 30, squadStart: 6, reinforcements: 2, vehicle: "tank", drones: true, enemyDrones: true, vehicles: ["tank", "apc"], bossName: "THE HEDGEHOG",
+      desc: "Overcast grassland cut by a ruined road, a stream and a concrete bridge. Enemy tanks drive the road over the bridge; snipers, infantry and FPV drones everywhere. Boss: the Hedgehog, a tank under a welded, wire-bristling cage that shrugs off bullets and blasts — but not mines.",
       waves: [
         { rifle: 10, runner: 4, sniper: 1 },
         { rifle: 10, runner: 6, sniper: 1, tankE: 1 },
@@ -87,7 +90,7 @@
         { rifle: 14, runner: 8, heavy: 3, rpg: 5, sniper: 3, tankE: 4 },
         { rifle: 16, runner: 10, heavy: 4, rpg: 6, sniper: 3, tankE: 5 }
       ],
-      boss: { overlord: 1, warlord: 1, commander: 1, tankE: 2, rifle: 10, heavy: 3, rpg: 4, sniper: 2 }
+      boss: { hedgehog: 1, tankE: 2, rifle: 10, heavy: 3, rpg: 4, sniper: 2 }
     }
   ];
   let LEVEL = LEVELS[0];
@@ -123,7 +126,12 @@
   function params_fast() {
     return new URLSearchParams(location.search).has("fast");
   }
-  const CRATES = [{ x: -7, z: 22 }, { x: 7, z: 22 }];
+  // ammo crates sit in widened bays along the front (hold) trench; the bay opens toward the back wall
+  const CRATES = [{ x: -46, z: 11.7 }, { x: -18, z: 11.7 }, { x: 10, z: 11.7 }, { x: 50, z: 11.7 }];
+  const CRATE_BAY = 1.5; // extra floor width at a crate bay (m)
+  const REAR_DEPTH = 1.7, FRONT_DEPTH = 0.9; // the fallback trench is dug deeper so the squad can hunker down
+  // sandbag walls on the trench lips (enemy side): [trench z, x centre, length, rows]
+  const TRENCH_BAGS = [[10, -55, 7, 3], [10, -32, 8, 2], [10, -6, 6, 3], [10, 21, 7, 2], [10, 60, 7, 3], [31, -44, 8, 3], [31, -20, 9, 4], [31, 6, 8, 3], [31, 54, 8, 4]];
   const WEAPONS = {
     rifle: { zoom: 3.4, name: "ASSAULT RIFLE", mag: 30, resMax: 150, dmg: 34, rate: 0.1, spread: [0.007, 0.0025], reload: 1.7, kick: 0.006, vol: 0.3 },
     pistol: { zoom: 1.5, name: "PISTOL", mag: 12, resMax: 48, dmg: 50, rate: 0.24, spread: [0.004, 0.0015], reload: 1.2, kick: 0.012, vol: 0.22 },
@@ -583,6 +591,22 @@
     return matCache.get(k);
   }
   const FLAG_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 });
+  // the flag sways: a ripple runs from the pole out to the free edge (bigger toward the edge), plus a slower flutter
+  const flagTime = { value: 0 };
+  FLAG_MAT.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = flagTime;
+    sh.vertexShader = "uniform float uTime;\n" + sh.vertexShader
+      .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
+        float fu = clamp((position.x - 0.1) / 4.2, 0.0, 1.0);
+        float fph = fu * 6.5 - uTime * 3.0 + position.y * 0.35;
+        float fdz = (cos(fph) * 6.5 * 0.15 * fu + sin(fph) * 0.15) / 4.2;
+        objectNormal = normalize(objectNormal + vec3(-fdz, 0.0, 0.0));`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        float fw = sin(fph) * 0.15 * fu + sin(fu * 3.5 + position.y * 1.2 - uTime * 1.7) * 0.06 * fu;
+        transformed.z += fw;
+        transformed.x -= abs(fw) * 0.12 * fu;
+        transformed.y += sin(fph * 0.5 + 1.0) * 0.025 * fu;`);
+  };
   const LAMP_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
   const geoCache = new Map();
   // prop-rig helpers (fall back to the old boxes if prop-rig.js is missing)
@@ -827,11 +851,22 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   }
   const ROAD_D = densify(chaikin([[-70, -218], [-58, -198], [-34, -172], [-12, -146], [2, -118], [9, -92], [9, -62], [9, -34], [18, -16], [30, 0], [36, 22], [37, 46]], 3), 1.5);
   const STREAM_D = densify(chaikin([[-115, -22], [-80, -26], [-45, -34], [-20, -40], [-2, -52], [9, -62], [28, -74], [52, -78], [80, -86], [115, -90]], 3), 2);
+  // the same stream carried on out across the far ground until the fog swallows it (outer frame + water only;
+  // the terrain grid uses STREAM_D, which already runs past both edges of the grid)
+  const STREAM_FAR = densify(chaikin([[-360, -8], [-300, -20], [-240, -12], [-170, -26], [-130, -20], [-115, -22]], 3), 4).slice(0, -1)
+    .concat(STREAM_D, densify(chaikin([[115, -90], [140, -96], [190, -88], [250, -104], [310, -96], [360, -110]], 3), 4).slice(1));
+  const streamCarve = (d) => -STREAM_DEPTH * (1 - sstep(4.5, 15, d));
   const ROAD_WP = ROAD_D.filter((p, i) => i % 5 === 0).concat([ROAD_D[ROAD_D.length - 1]]); // waypoints enemy tanks follow (~7 m apart)
   const ROAD_LEAVE_Z = -30; // once past the bridge tanks leave the road and move as usual
+  function roadXAt(z) { // x of the road centreline at depth z (the road runs roughly along z)
+    let best = ROAD_D[0], bd = 1e9;
+    for (const p of ROAD_D) { const d = Math.abs(p[1] - z); if (d < bd) { bd = d; best = p; } }
+    return best[0];
+  }
   const ROAD_B = 0.6, STREAM_DEPTH = 3, WATER_Y = -1.7, ROAD_HW = 4.6;
   const WOOD_PATHS = [[[-98, -250], [-72, -190], [-60, -150], [-62, -110]], [[100, -250], [62, -190], [40, -150], [34, -106]], [[-110, -172], [-60, -168], [-30, -150]], [[110, -190], [70, -176], [40, -150]]];
   let BR = null; // bridge: { minx, maxx, minz, maxz, y }
+  const BRG = { x: 9, hw: 4.6, z0: -82, z1: -42, y: 0 }; // bridge footprint; y (deck top) is set by genTerrain
   const roadOn = () => !!TH.road;
   function roadBlocked(x, z, m = 0) {
     if (!TH.road) return false;
@@ -902,9 +937,9 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1];
       const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
-      const row = pos.length / 3;
+      const row = pos.length / 3, hw = typeof half === "function" ? half(P[i][0], P[i][1]) : half;
       for (let k = 0; k < 5; k++) {
-        const x = P[i][0] - tz * half * offs[k], z = P[i][1] + tx * half * offs[k];
+        const x = P[i][0] - tz * hw * offs[k], z = P[i][1] + tx * hw * offs[k];
         pos.push(x, fn(x, z) + y0, z);
         uv.push((offs[k] + 1) / 2, s / 12);
         col.push(1, 1, 1, al[k]);
@@ -920,16 +955,127 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     g.computeVertexNormals();
     return g;
   }
+  // propaganda poster: the face photo is reduced to a three-tone stencil (black / red / cream) under a slogan.
+  // Drawn once into a canvas; the photo half fills in when assets/poster-face.jpg has loaded.
+  let posterTex = null;
+  function propagandaTexture() {
+    if (posterTex) return posterTex;
+    const W = 512, H = 768, cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const c = cv.getContext("2d");
+    posterTex = new THREE.CanvasTexture(cv);
+    posterTex.colorSpace = THREE.SRGBColorSpace;
+    posterTex.anisotropy = 4;
+    const RED = [168, 28, 22], CREAM = [238, 226, 196], INK = [20, 16, 14];
+    const rgb = (a) => `rgb(${a[0]},${a[1]},${a[2]})`;
+    const fit = (txt, y, maxW, size, col) => { // one line, shrunk to fit
+      let s = size;
+      do { c.font = `900 ${s}px Impact, "Arial Black", sans-serif`; s -= 2; } while (c.measureText(txt).width > maxW && s > 10);
+      c.fillStyle = col; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText(txt, W / 2, y);
+    };
+    const PY = 132, PH = 470; // portrait band
+    const paint = (img) => {
+      // background: red with a dark sunburst behind the head
+      c.fillStyle = rgb(RED); c.fillRect(0, 0, W, H);
+      c.save(); c.translate(W / 2, PY + PH * 0.42); c.fillStyle = "rgba(90,10,8,0.55)";
+      for (let i = 0; i < 18; i++) { c.rotate(Math.PI / 9); c.beginPath(); c.moveTo(0, 0); c.lineTo(700, -60); c.lineTo(700, 60); c.closePath(); c.fill(); }
+      c.restore();
+      if (img) { // stencil portrait
+        const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = PH;
+        const t = tmp.getContext("2d");
+        t.filter = "blur(1.2px) contrast(1.35)";
+        const sc = PH / img.height * 1.18, iw = img.width * sc, ih = img.height * sc;
+        t.drawImage(img, (W - iw) / 2, (PH - ih) / 2, iw, ih);
+        const d = t.getImageData(0, 0, W, PH), px = d.data;
+        // the photo is lit from one side: divide by a heavily blurred copy (local average) so the shaded half
+        // of the face keeps its features, then cut the result into three bands at fixed percentiles
+        const bl = document.createElement("canvas"); bl.width = W; bl.height = PH;
+        const bc = bl.getContext("2d");
+        bc.filter = "blur(34px)";
+        bc.drawImage(img, (W - iw) / 2, (PH - ih) / 2, iw, ih);
+        const bd = bc.getImageData(0, 0, W, PH).data;
+        const N = W * PH, L = new Float32Array(N), A = new Float32Array(N), inside = [];
+        for (let k = 0, i = 0; k < N; k++, i += 4) {
+          const x = k % W, y = (k / W) | 0;
+          const lift = 1 + 1.3 * (1 - sstep(0.3, 0.56, x / W)); // the photo's shaded (left) side, lifted
+          const l = Math.min(1, Math.pow((px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / 255, 1 / lift) * (0.7 + 0.3 * lift));
+          const m = (bd[i] * 0.3 + bd[i + 1] * 0.59 + bd[i + 2] * 0.11) / 255;
+          L[k] = 0.4 * l + 0.6 * Math.min(2, l / (m + 0.05)) * 0.5;
+          const edge = Math.hypot((x - W / 2) / (iw * 0.43), (y - PH * 0.5) / (PH * 0.58)); // fade the curtain behind into the red
+          A[k] = edge < 0.78 ? 1 : edge < 0.95 ? 1 - (edge - 0.78) / 0.17 : 0;
+          if (edge < 0.7 && (k & 7) === 0) inside.push(L[k]);
+        }
+        inside.sort((p, q) => p - q);
+        const t1 = inside[(inside.length * 0.34) | 0], t2 = inside[(inside.length * 0.66) | 0];
+        for (let k = 0, i = 0; k < N; k++, i += 4) {
+          const col = L[k] < t1 ? INK : L[k] < t2 ? RED : CREAM;
+          px[i] = col[0]; px[i + 1] = col[1]; px[i + 2] = col[2]; px[i + 3] = col === RED ? 0 : 255 * A[k]; // mid-tones let the red sunburst through
+        }
+        t.filter = "none";
+        t.putImageData(d, 0, 0);
+        c.drawImage(tmp, 0, PY);
+      }
+      // slogan bands
+      c.fillStyle = rgb(INK); c.fillRect(0, 0, W, PY); c.fillRect(0, PY + PH - 6, W, H - PY - PH + 6);
+      c.fillStyle = rgb(CREAM); c.fillRect(0, PY - 8, W, 5); c.fillRect(0, PY + PH - 6, W, 5);
+      fit("DRUNK? CRIPPLED?", PY / 2 + 2, W - 36, 96, rgb(CREAM));
+      fit("SIGN A CONTRACT", PY + PH + 58, W - 40, 80, "#f2c230");
+      fit("AND JOIN THE FIGHT!", PY + PH + 128, W - 40, 64, rgb(CREAM));
+      // weathering: speckle, a few scratches, darker edges
+      for (let i = 0; i < 1400; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? "255,250,235" : "0,0,0"},${Math.random() * 0.18})`; c.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+      c.strokeStyle = "rgba(255,245,225,0.18)"; c.lineWidth = 1;
+      for (let i = 0; i < 14; i++) { const x = Math.random() * W, y = Math.random() * H; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (Math.random() - 0.5) * 60, y + Math.random() * 120); c.stroke(); }
+      const v = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.72);
+      v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(30,20,10,0.45)");
+      c.fillStyle = v; c.fillRect(0, 0, W, H);
+      posterTex.needsUpdate = true;
+    };
+    paint(null);
+    const img = new Image();
+    img.onload = () => paint(img);
+    img.src = "assets/poster-face.jpg";
+    return posterTex;
+  }
+  // small roadside billboard, turned to face the enemy coming up the road
+  function buildPropagandaBoard(x, z, yaw) {
+    const g = new THREE.Group(), gy = terrainY(x, z);
+    const wood = mat(0x5a4632, { tex: "wood" }), dark = mat(0x3a2e22);
+    const PW = 1.9, PH = 2.85, B = 1.0; // panel size, bottom edge height
+    for (const sx of [-0.72, 0.72]) g.add(mesh(box(0.14, B + PH + 0.25, 0.14), wood, sx, (B + PH + 0.25) / 2 - 0.25, 0.08));
+    g.add(mesh(box(PW + 0.16, PH + 0.16, 0.06), dark, 0, B + PH / 2, 0.02)); // backing board + frame
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshStandardMaterial({ map: propagandaTexture(), roughness: 0.92 }));
+    face.position.set(0, B + PH / 2, -0.012);
+    face.rotation.y = Math.PI; // the plane faces -z (toward the enemy side) before the group turns
+    g.add(face);
+    g.add(mesh(box(0.08, 0.6, 0.08), wood, 0.72, 0.55, 0.32)); // a brace each side
+    g.children[g.children.length - 1].rotation.x = 0.6;
+    g.add(mesh(box(0.08, 0.6, 0.08), wood, -0.72, 0.55, 0.32));
+    g.children[g.children.length - 1].rotation.x = 0.6;
+    g.position.set(x, gy, z);
+    g.rotation.y = yaw;
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    worldGroup.add(g);
+    const r = 1.05; // posts and panel stop bullets
+    covers.push({ minx: x - r, maxx: x + r, minz: z - r * 0.35, maxz: z + r * 0.35, y0: gy, h: gy + B + PH });
+  }
+
   function buildRoadFeatures() {
     // asphalt (two runs: the bridge carries its own deck)
-    const BX = 9, BHW = 4.6, Z0 = -82, Z1 = -42;
+    const BX = BRG.x, BHW = BRG.hw, Z0 = BRG.z0, Z1 = BRG.z1;
+    const deckY = BRG.y, onDeck = (x, z) => z > Z0 && z < Z1 && Math.abs(x - BX) < BHW + 1;
     const aMat = new THREE.MeshStandardMaterial({ map: asphaltTexture(), vertexColors: true, transparent: true, roughness: 0.92, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const rg = ribbon(ROAD_D, ROAD_HW + 0.6, 0.05, terrainY, (x, z) => z > Z0 - 1 && z < Z1 + 1 && Math.abs(x - BX) < 3);
+    // one continuous run: draped on the ground, then laid flat across the deck (narrowed to fit between the parapets)
+    const roadPts = ROAD_D.filter((p) => !(Math.abs(p[0] - BX) < 3 && (Math.abs(p[1] - Z0) < 0.6 || Math.abs(p[1] - Z1) < 0.6)));
+    for (const zj of [Z0, Z1]) { // exact points at the joints so the ribbon bends right on the deck edge
+      const k = roadPts.findIndex((p) => p[1] > zj);
+      roadPts.splice(k, 0, [BX, zj]);
+    }
+    const rg = ribbon(roadPts, (x, z) => (onDeck(x, z) ? BHW - 0.45 : ROAD_HW + 0.6), 0.05, (x, z) => (z >= Z0 - 0.01 && z <= Z1 + 0.01 && Math.abs(x - BX) < BHW + 1 ? deckY - 0.03 : terrainY(x, z)));
     const rm = new THREE.Mesh(rg, aMat);
     rm.receiveShadow = true; rm.renderOrder = 1;
     worldGroup.add(rm);
     // bridge
-    const deckY = Math.max(terrainY(BX, Z0 - 2), terrainY(BX, Z1 + 2), terrainY(BX - BHW, Z0 - 2), terrainY(BX + BHW, Z1 + 2)) + 0.16;
     BR = { minx: BX - BHW, maxx: BX + BHW, minz: Z0, maxz: Z1, y: deckY };
     const concrete = mat(0xd2d2cd, { tex: "grit", roughness: 0.9 }), concreteD = mat(0xb4b4b0, { tex: "grit" });
     const L = Z1 - Z0, cz = (Z0 + Z1) / 2;
@@ -952,13 +1098,17 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     const wTex = waterTexture();
     wTex.repeat.set(1, 1);
     const wMat = new THREE.MeshStandardMaterial({ map: wTex, color: 0x9fb0a8, transparent: true, opacity: 0.82, roughness: 0.06, metalness: 0, envMap: skyEnv(), envMapIntensity: 0.9, side: THREE.DoubleSide, depthWrite: false });
-    const wg = ribbon(STREAM_D, 26, 0, () => WATER_Y, null);
+    const wg = ribbon(STREAM_FAR, 26, 0, () => WATER_Y, null);
     const wp = wg.attributes.uv; for (let i = 0; i < wp.count; i++) wp.setXY(i, wp.getX(i) * 6, wp.getY(i) * 2.5);
     const wc = wg.attributes.color; for (let i = 0; i < wc.count; i++) wc.setW(i, 1);
     const wm = new THREE.Mesh(wg, wMat);
     wm.renderOrder = 2;
     wm.onBeforeRender = () => { wTex.offset.y = -performance.now() / 9000; };
     worldGroup.add(wm);
+    { // propaganda billboard on the verge, facing down the road toward the bridge
+      const z = -24, x = roadXAt(z) + 8;
+      buildPropagandaBoard(x, z, 0.3);
+    }
     // four burnt-out cars along the road
     const cars = [[0.17, -1.3, 0.25], [0.33, 1.8, -0.5], [0.8, -1.6, 0.35], [0.92, 1.2, -0.2]];
     const idxFor = (f) => { let i = Math.floor(f * (ROAD_D.length - 1)); return i; };
@@ -1024,6 +1174,10 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
           h -= dd;
           cv += dd;
         }
+        // the first ~100 m in front of the line is gentler (hills, ridges, craters and enemy trenches at 55% height),
+        // blending back to full relief by 110 m out
+        const soft = 1 - 0.45 * sstep(-110, -70, z);
+        h *= soft; cv *= soft;
         let dS = 99, dR = 99, carve = 0, flatR = 0;
         if (TH.road) { // flat meadow around the road and stream, stream channel with gentle (walkable) banks
           dS = polyDist(STREAM_D, x, z);
@@ -1032,7 +1186,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
           const flatS = 1 - sstep(12, 40, dS);
           h += (ROAD_B + 0.14 * Math.sin(x * 0.05 + z * 0.04) - h) * Math.max(flatS * 0.92, flatR * 0.95);
           cv *= 1 - Math.max(flatS, flatR);
-          carve = -STREAM_DEPTH * (1 - sstep(4.5, 15, dS)) * sstep(0, 14, Math.min(x - GX0, GX1 - x));
+          carve = streamCarve(dS); // full depth right to the grid edge: the far ground carries the channel on
         }
         let f = 1 - sstep(-4, 8, z) * 1; // flat near the start / camp
         f = 1 - sstep(-2, 10, z);
@@ -1043,10 +1197,17 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
         }
         let tc = 0; // squad trench lines (carved even inside the flat start zone)
         for (const z0 of DEF_TRENCHES) {
-          const a = Math.abs(z - z0), ef = sstep(-68, -56, x) * (1 - sstep(56, 68, x));
-          if (a < 1.3) tc -= 0.9 * ef;
-          else if (a < 2.4) tc -= 0.9 * ef * (1 - sstep(1.3, 2.4, a));
-          else if (a < 3.6) tc += 0.3 * ef * Math.sin(((a - 2.4) / 1.2) * Math.PI);
+          const ef = sstep(-68, -56, x) * (1 - sstep(56, 68, x)), rear = z0 !== DEF_TRENCHES[0];
+          let a = Math.abs(z - z0);
+          if (!rear && z > z0) { // crate bays: the floor opens out toward the back wall
+            let bay = 0;
+            for (const c of CRATES) bay = Math.max(bay, 1 - sstep(3.4, 5.6, Math.abs(x - c.x)));
+            a = Math.max(0, a - CRATE_BAY * bay);
+          }
+          const D = rear ? REAR_DEPTH : FRONT_DEPTH, P = rear ? 0.45 : 0.3, w0 = rear ? 1.7 : 1.3, w1 = rear ? 2.6 : 2.4;
+          if (a < w0) tc -= D * ef;
+          else if (a < w1) tc -= D * ef * (1 - sstep(w0, w1, a));
+          else if (a < w1 + 1.2) tc += P * ef * Math.sin(((a - w1) / 1.2) * Math.PI);
         }
         if (TH.road) tc *= 1 - flatR; // the road crosses the squad trenches on a causeway
         let lump = 0; // fine tussocky relief on grassland (not on mud / snow, which should stay smooth)
@@ -1054,6 +1215,27 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
         if (TH.road) lump *= 1 - flatR;
         HM[gz * GW + gx] = h * f + tc + lump * (0.45 + 0.55 * f) + carve;
         CV[gz * GW + gx] = cv * f + Math.max(0, -tc) + Math.max(0, (-carve - 0.9) * 0.5);
+      }
+    }
+    if (TH.road) bridgeApproaches();
+  }
+  // embank the ground at both ends of the bridge so the road runs level onto the deck (no step or gap)
+  function bridgeApproaches() {
+    const { x: BX, hw, z0, z1 } = BRG;
+    const endY = Math.max(terrainY(BX - hw, z0 - 2), terrainY(BX + hw, z0 - 2), terrainY(BX, z0 - 2), terrainY(BX - hw, z1 + 2), terrainY(BX + hw, z1 + 2), terrainY(BX, z1 + 2));
+    BRG.y = endY + 0.05; // deck top = road surface (the road ribbon floats 5 cm over the ground)
+    const RAMP = 14;
+    for (let gz = 0; gz < GH; gz++) {
+      const z = GZ0 + gz * GS;
+      const dz = z < z0 ? z0 - z : z > z1 ? z - z1 : -1; // distance out from the nearer abutment
+      if (dz < 0 && z > z0 + 1.5 && z < z1 - 1.5) continue; // the stream valley under the deck stays as it is
+      if (dz > RAMP) continue;
+      for (let gx = 0; gx < GW; gx++) {
+        const x = GX0 + gx * GS, ax = Math.abs(x - BX);
+        if (ax > hw + 9) continue;
+        const wz = dz < 0 ? 1 : 1 - sstep(2, RAMP, dz), wx = 1 - sstep(hw + 1.5, hw + 9, ax);
+        const w = wz * wx, i = gz * GW + gx;
+        if (w > 0) HM[i] += (endY - HM[i]) * w;
       }
     }
   }
@@ -1798,7 +1980,34 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     const groundMat = patchGround(new THREE.MeshStandardMaterial({ map: groundTexture(TH), roughness: 1 }), 0.0, !TH.mud && !TH.snow);
     const gTex = groundMat.map;
     gTex.repeat.set(1, 1);
-    for (const [x0, x1, z0, z1] of [[-350, 350, -950, GZ0], [-350, 350, GZ1, 150], [-350, GX0, GZ0, GZ1], [GX1, 350, GZ0, GZ1]]) {
+    const frame = [[-350, 350, -950, GZ0], [-350, 350, GZ1, 150]];
+    if (!TH.road) frame.push([-350, GX0, GZ0, GZ1], [GX1, 350, GZ0, GZ1]);
+    else { // side strips are split so a band around the stream can be carved (below)
+      const lb = [-62, 8], rb = [-134, -64]; // z range of the far stream (plus banks) on each side
+      frame.push([-350, GX0, GZ0, lb[0]], [-350, GX0, lb[1], GZ1], [GX1, 350, GZ0, rb[0]], [GX1, 350, rb[1], GZ1]);
+      for (const [x0, x1, [z0, z1]] of [[-350, GX0, lb], [GX1, 350, rb]]) {
+        // 2 m across, 1 m along z so the seam with the terrain grid (1 m) lines up
+        const nx = (x1 - x0) / 2, nz = z1 - z0, pos = [], uv = [], idx = [];
+        for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+          const x = x0 + i * 2, z = z0 + j;
+          pos.push(x, -0.04 + streamCarve(polyDist(STREAM_FAR, x, z)), z);
+          uv.push((x + 350) / 10, (150 - z) / 11);
+        }
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+          const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+          idx.push(a, c, b, b, c, d);
+        }
+        const bg = new THREE.BufferGeometry();
+        bg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        bg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        bg.setIndex(idx);
+        bg.computeVertexNormals();
+        const bm = new THREE.Mesh(bg, groundMat);
+        bm.receiveShadow = true;
+        worldGroup.add(bm);
+      }
+    }
+    for (const [x0, x1, z0, z1] of frame) {
       const pg = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
       const uvA = pg.attributes.uv; // keep the same texel density as the old 700x1100 plane
       for (let i = 0; i < uvA.count; i++) uvA.setXY(i, ((x0 + uvA.getX(i) * (x1 - x0)) + 350) / 10, ((150 - z1) + uvA.getY(i) * (z1 - z0)) / 11);
@@ -1840,6 +2049,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     if (window.PropRig) {
       worldGroup.add(propMesh("flagpole", () => PropRig.flagGeo(), PropRig.metal, 0, 0, LINE_Z + 8));
       const cloth = propMesh("flagcloth", () => PropRig.flagCloth(), FLAG_MAT, 0, 0, LINE_Z + 8, false);
+      cloth.onBeforeRender = () => { flagTime.value = performance.now() / 1000; };
       worldGroup.add(cloth);
     } else {
       worldGroup.add(mesh(box(0.2, 11, 0.2), mat(0xcccccc), 0, 5.5, LINE_Z + 8));
@@ -1886,10 +2096,30 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       cone.rotation.x = Math.PI;
       cone.position.set(0, 3.1, 0);
       g.add(cone);
-      g.position.set(c.x, 0, c.z);
+      const cy = terrainY(c.x, c.z);
+      g.position.set(c.x, cy, c.z);
       worldGroup.add(g);
-      covers.push({ minx: c.x - 1.25, maxx: c.x + 1.25, minz: c.z - 0.8, maxz: c.z + 0.8, h: 1.3 });
+      covers.push({ minx: c.x - 1.25, maxx: c.x + 1.25, minz: c.z - 0.8, maxz: c.z + 0.8, y0: cy - 0.2, h: cy + 1.3 });
     }
+    // sandbag walls along the trench lips. Soldiers right behind them fire over the top (see castRay's `lip`)
+    TRENCH_BAGS.forEach(([z0, x, w, rows], i) => {
+      if (TH.road && Math.abs(x - roadXAt(z0 - 2.3)) < w / 2 + ROAD_HW + 3) return; // leave the road causeway open
+      const z = z0 - (z0 === DEF_TRENCHES[0] ? 2.35 : 2.65);
+      let y = Infinity;
+      for (let k = -1; k <= 1; k++) y = Math.min(y, terrainY(x + (k * w) / 2.2, z));
+      const d = 0.95, hh = rows * 0.36;
+      let obj;
+      if (window.PropRig) obj = propMesh(`tbags${w}|${rows}|${i}`, () => PropRig.sandbagGeo(w, d, rows, { seed: i * 13 + 5 }), null, x, y - 0.05, z);
+      else {
+        obj = new THREE.Group();
+        for (let r = 0; r < rows; r++) obj.add(mesh(box(w - (r % 2) * 0.4, 0.34, d), mat(r % 2 ? 0xa28c62 : 0xb8a074, { tex: "sand" }), 0, 0.17 + r * 0.36, 0));
+        obj.position.set(x, y - 0.05, z);
+      }
+      worldGroup.add(obj);
+      const cv = { minx: x - w / 2, maxx: x + w / 2, minz: z - d / 2, maxz: z + d / 2, y0: y - 0.3, h: y - 0.05 + hh, lip: true };
+      cv.d = { hp: 160 + w * 10 * rows, max: 160 + w * 10 * rows, kind: "bags", bullet: 0.2, blast: 0.8, crush: true, obj, deb: ["bag"], dust: 0xc2ab7c };
+      covers.push(cv);
+    });
 
     // trees, rocks (instanced)
     const treeCount = TH.trees;
@@ -2113,6 +2343,32 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   }
 
   const FRIEND_LOOK = { uniform: 0x4d6b3a, pants: 0x46603a, helmet: 0x3a4d2a, vest: 0x2e3f22, band: 0x2f7be0, marker: 0x4aa8ff, nvg: true, pixel: true, vary: true, heads: ["helmet", "helmet|stubble", "helmet|beard", "helmet"], kit: ["antenna"], kitOpt: ["canteen", "holster"] };
+  // first-person weapon + hands, parented to the camera (shown only in first-person view, not while scoped)
+  let viewModel = null;
+  function ensureViewModel() {
+    if (viewModel || !window.SoldierRig || !SoldierRig.viewModel) return viewModel;
+    viewModel = SoldierRig.viewModel(PLAYER_LOOK);
+    viewModel.root.visible = false;
+    camera.add(viewModel.root);
+    return viewModel;
+  }
+  function updateViewModel(dt) {
+    const vm = ensureViewModel();
+    if (!vm) return;
+    const show = firstPerson && !isScoped() && player.alive && !G.inVeh && !G.piloting && G.mode === "playing";
+    vm.root.visible = show;
+    if (!show) return;
+    const w = WEAPONS[player.weapon];
+    vm.update(dt, {
+      weapon: player.weapon,
+      reload: player.reloadT > 0 && w && w.reload ? 1 - player.reloadT / w.reload : -1,
+      swap: player.swapT / 0.25,
+      melee: player.meleeT > 0 ? 1 - player.meleeT / 0.35 : -1,
+      speed: player.speed,
+      aim: false,
+      javAmmo: player.wp.javelin.ammo
+    });
+  }
   const PLAYER_LOOK = { uniform: 0x56753f, pants: 0x4a6640, helmet: 0x2f3f22, vest: 0x24331a, band: 0xffd500, pack: 0x2c3a20, extras: true, nvg: true, pixel: true, head: "helmet|stubble", kit: ["antenna", "holster", "canteen"] };
   const ENEMY_LOOK = {
     sniper: { uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, scarf: 0x8c8466, mask: 0x242424, heads: ["shemagh|mask", "helmet|mask", "shemagh|mask|glasses"], kit: ["canteen", "grenades"], kitOpt: ["antenna"] },
@@ -2176,8 +2432,32 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   };
 
   // --------------------------------------------------------------------- APC
-  let apc = null;
+  let apc = null; // the vehicle you are driving (or last drove / the first one parked)
+  const vehs = []; // every friendly vehicle on the field
+  const levelVehicles = (L = LEVEL) => L.vehicles || (L.vehicle ? [L.vehicle] : []);
   const _mzApc = new THREE.Vector3();
+  function nearVeh(x, z, maxD = 1e9) { // nearest working vehicle
+    let best = null, bd = maxD;
+    for (const v of vehs) { if (!v.alive) continue; const d = Math.hypot(v.x - x, v.z - z); if (d < bd) { bd = d; best = v; } }
+    return best;
+  }
+  // parking spots on level ground between the two squad trenches (never in a trench, a crater or on the road)
+  function vehicleSpot(i) {
+    const zc = (DEF_TRENCHES[0] + DEF_TRENCHES[1]) / 2 + 0.5;
+    const tries = [];
+    for (let k = 0; k < 24; k++) tries.push((k % 2 ? 1 : -1) * (7 + Math.floor(k / 2) * 3.5));
+    let found = 0;
+    for (const x of tries) {
+      let lo = Infinity, hi = -Infinity;
+      for (let dx = -2.5; dx <= 2.5; dx += 1.25) for (let dz = -4; dz <= 4; dz += 1) { const y = terrainY(x + dx, zc + dz); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      if (hi - lo > 0.35 || lo < -0.4) continue;
+      if (roadBlocked(x, zc, 1)) continue;
+      if (covers.some((c) => c.maxx > x - 3.5 && c.minx < x + 3.5 && c.maxz > zc - 5 && c.minz < zc + 5)) continue;
+      if (vehs.some((v) => Math.abs(v.x - x) < 7)) continue;
+      if (found++ === i) return [x, zc];
+    }
+    return [i % 2 ? 9 : -9, zc];
+  }
 
   function cylZ(r1, r2, len, seg = 8) {
     const g = new THREE.CylinderGeometry(r1, r2, len, seg);
@@ -2349,42 +2629,49 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     const spec = VEH[kind];
     const model = kind === "tank" ? buildTankVeh() : buildApc();
     scene.add(model.root);
-    apc = { team: "friend", isVehicle: true, kind, spec, name: spec.name, armor: spec.armor, x, z, yaw: 0, speed: 0, hp: spec.hp, maxHp: spec.hp, alive: true, r: spec.r, h: spec.h, model, smokeT: 0, wheel: 0, wreckCover: null };
-    model.root.position.set(x, 0, z);
+    const v = { team: "friend", isVehicle: true, kind, spec, name: spec.name, armor: spec.armor, x, z, yaw: 0, speed: 0, hp: spec.hp, maxHp: spec.hp, alive: true, r: spec.r, h: spec.h, model, smokeT: 0, wheel: 0, wreckCover: null, home: [x, z] };
+    model.root.position.set(x, terrainY(x, z), z);
+    vehs.push(v);
+    if (!apc || !apc.alive) apc = v;
+    return v;
   }
 
-  function removeApc() {
-    if (!apc) return;
-    scene.remove(apc.model.root);
-    if (apc.wreckCover) covers.splice(covers.indexOf(apc.wreckCover), 1);
+  function removeVehicle(v) {
+    scene.remove(v.model.root);
+    if (v.wreckCover) covers.splice(covers.indexOf(v.wreckCover), 1);
+    vehs.splice(vehs.indexOf(v), 1);
+    if (apc === v) apc = vehs[0] || null;
+  }
+  function removeApc() { // all of them
+    while (vehs.length) removeVehicle(vehs[0]);
     apc = null;
   }
 
-  function damageApc(d) {
-    if (!apc || !apc.alive) return;
-    apc.hp -= d;
-    if (G.inVeh) {
+  function damageApc(d, v = apc) {
+    if (!v || !v.alive) return;
+    v.hp -= d;
+    if (G.inVeh && v === apc) {
       shake = Math.min(1, shake + 0.06);
       sfx("vehHit", { vol: 0.8, gap: 0.12 });
     }
-    if (apc.hp <= 0) destroyApc();
+    if (v.hp <= 0) destroyApc(v);
   }
 
-  function destroyApc() {
-    apc.hp = 0;
-    apc.alive = false;
-    apc.speed = 0;
-    spawnFx(apc.x, 1.6, apc.z, 0xff8a1f, 45, 14, 0.22, 1.1);
-    puff(apc.x, 1.5, apc.z, 0x222222, 2.2, 12);
-    sfxAt("explosion", apc.x, apc.z, { size: 1.8, vol: 1.6, important: true });
-    apc.model.root.traverse((o) => {
+  function destroyApc(v = apc) {
+    v.hp = 0;
+    v.alive = false;
+    v.speed = 0;
+    spawnFx(v.x, 1.6, v.z, 0xff8a1f, 45, 14, 0.22, 1.1);
+    puff(v.x, 1.5, v.z, 0x222222, 2.2, 12);
+    sfxAt("explosion", v.x, v.z, { size: 1.8, vol: 1.6, important: true });
+    v.model.root.traverse((o) => {
       if (o.isMesh) o.material = mat(0x1a1a1a);
     });
-    apc.wreckCover = { minx: apc.x - 1.7, maxx: apc.x + 1.7, minz: apc.z - 3.2, maxz: apc.z + 3.2, h: 2.2 };
-    covers.push(apc.wreckCover);
-    if (G.inVeh) {
+    v.wreckCover = { minx: v.x - 1.7, maxx: v.x + 1.7, minz: v.z - 3.2, maxz: v.z + 3.2, y0: (v.gy || 0) - 0.3, h: (v.gy || 0) + 2.2 };
+    covers.push(v.wreckCover);
+    if (G.inVeh && v === apc) {
       exitVehicle();
-      msg(`${apc.name} DESTROYED`, 2);
+      msg(`${v.name} DESTROYED`, 2);
     }
   }
 
@@ -2406,9 +2693,10 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     apc.speed = 0;
   }
   function toggleVehicle() {
-    if (!apc || !apc.alive || G.piloting) return;
-    if (G.inVeh) return exitVehicle();
-    if (Math.hypot(apc.x - player.x, apc.z - player.z) < 5.5) enterVehicle();
+    if (G.piloting) return;
+    if (G.inVeh) return apc && apc.alive ? exitVehicle() : undefined;
+    const v = nearVeh(player.x, player.z, 5.5);
+    if (v) { apc = v; enterVehicle(); }
   }
 
   function updateDriving(dt) {
@@ -2524,7 +2812,9 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   }
 
   function updateApcVisual(dt) {
-    if (!apc) return;
+    for (const v of vehs) updateVehVisual(v, dt, v === apc);
+  }
+  function updateVehVisual(apc, dt, current) { // (param named apc so the per-vehicle code below reads as before)
     const m = apc.model;
     apc.gy = vgy(apc.x, apc.z);
     m.root.position.set(apc.x, apc.gy, apc.z);
@@ -2534,7 +2824,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       for (const w of m.wheels) w.rotation.x = apc.wheel;
       if (m.animate) m.animate(dt, apc.speed);
       { const fw = [-Math.sin(apc.yaw), -Math.cos(apc.yaw)]; m.root.rotation.x = clamp(-apc.speed * 0.002, -0.03, 0.03) + Math.atan2(vgy(apc.x + fw[0] * 2.5, apc.z + fw[1] * 2.5) - vgy(apc.x - fw[0] * 2.5, apc.z - fw[1] * 2.5), 5); }
-      if (G.inVeh) {
+      if (G.inVeh && current) {
         m.turret.rotation.y = player.yaw - apc.yaw;
         m.gun.rotation.x = clamp(player.pitch, -0.12, 0.6);
       }
@@ -2558,7 +2848,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     const t = [];
     if (player.alive && !G.inVeh) t.push(player);
     for (const f of G.friends) t.push(f);
-    if (apc && apc.alive) t.push(apc);
+    for (const v of vehs) if (v.alive) t.push(v);
     return t;
   }
 
@@ -3047,6 +3337,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       }
     }
     for (const c of covers) {
+      if (c.lip && Math.max(c.minx - ox, 0, ox - c.maxx) ** 2 + Math.max(c.minz - oz, 0, oz - c.maxz) ** 2 < 49) continue; // resting the rifle on the bags
       const t = rayAABB(ox, oy, oz, dx, dy, dz, c, best.t);
       if (t > 0 && t < best.t) best = { t, kind: "cover", cover: c };
     }
@@ -3094,7 +3385,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   // src: what dealt the damage — a player weapon tag (rifle, grenade, fpv, ...) or empty for the squad / enemies
   function damageUnit(u, dmg, headshot, heavy, src) {
     if (!u.alive) return;
-    if (u.isVehicle) return damageApc(dmg);
+    if (u.isVehicle) return damageApc(dmg, u);
     if (G.betrayal && u.team === "friend" && !u.isPlayer) return; // the squad is invincible once turned
     if (u.isDrone) {
       u.hp -= dmg;
@@ -3102,10 +3393,89 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       return;
     }
     if (u.isPlayer) return hurtPlayer(dmg);
-    if (u.def && u.def.armor && !heavy) dmg *= u.def.armor;
+    if (u.team === "friend" && (u.gy || 0) < -(REAR_DEPTH - 0.45)) dmg *= 0.45; // hunkered down in the deep rear trench
+    if (u.def && u.def.shell) dmg *= shellMul(u, heavy, src);
+    else if (u.def && u.def.armor && !heavy) dmg *= u.def.armor;
     u.hp -= dmg;
+    if (u.model.shell) shedShell(u, false, src === "mine");
     if (u.hp > 0 && u.model && u.model.flinch && dmg >= 8) u.model.flinch();
     if (u.hp <= 0) killUnit(u, headshot, src);
+  }
+
+  // hedgehog boss: how much of a hit gets through the cage. Fully caged, bullets do 3% and blasts 26%;
+  // as panels come off it trends toward a bare tank (bullets 15%, blasts 100%). Mines always hit hard.
+  function shellMul(u, heavy, src) {
+    const d = u.def, m = u.model, left = m.shellN ? m.shell.length / m.shellN : 0;
+    if (src === "mine") return d.mineMul;
+    const bare = heavy ? 1 : 0.15, caged = heavy ? d.shell : d.armor;
+    return caged * left + bare * (1 - left);
+  }
+  // knock shell panels off so the number left tracks the boss's health; all of it goes on death
+  function shedShell(u, all, under) {
+    const m = u.model, frac = Math.max(0, u.hp / u.maxHp);
+    const keep = all ? 0 : Math.max(0, Math.ceil(m.shellN * Math.min(1, frac * 1.08 - 0.08)));
+    let fell = 0;
+    while (m.shell.length > keep) {
+      // mines blow the skirts off first; otherwise a random panel
+      let i = Math.floor(Math.random() * m.shell.length);
+      if (under) { const lo = m.shell.findIndex((p) => p.parent === m.body); if (lo >= 0) i = lo; }
+      dropPiece(u, m.shell.splice(i, 1)[0]);
+      fell++;
+    }
+    if ((all || frac < 0.22) && m.frame && m.frame.length) for (const f of m.frame.splice(0)) dropPiece(u, f);
+    if (fell) {
+      sfxAt("impact", u.x, u.z, { vol: 1.1, gap: 0.1 });
+      puff(u.x, 2.5, u.z, 0x3a3a30, 0.8, 3);
+    }
+  }
+  const fallingBits = [];
+  function dropPiece(u, obj) {
+    if (!obj.parent) return;
+    scene.attach(obj); // keep its world transform
+    const dx = obj.position.x - u.x, dz = obj.position.z - u.z, d = Math.hypot(dx, dz) || 1;
+    const sp = rnd(2.5, 6);
+    fallingBits.push({ obj, vx: (dx / d) * sp + rnd(-1, 1), vy: rnd(3, 7), vz: (dz / d) * sp + rnd(-1, 1), sx: rnd(-4, 4), sy: rnd(-3, 3), sz: rnd(-4, 4), t: 0, rest: false });
+    if (fallingBits.length > 60) { const o = fallingBits.shift(); scene.remove(o.obj); }
+    spawnFx(obj.position.x, obj.position.y, obj.position.z, 0xffc070, 6, 8, 0.08, 0.3);
+  }
+  function updateFallingBits(dt) {
+    for (let i = fallingBits.length - 1; i >= 0; i--) {
+      const b = fallingBits[i], o = b.obj;
+      b.t += dt;
+      if (!b.rest) {
+        b.vy -= 20 * dt;
+        o.position.x += b.vx * dt; o.position.y += b.vy * dt; o.position.z += b.vz * dt;
+        o.rotation.x += b.sx * dt; o.rotation.y += b.sy * dt; o.rotation.z += b.sz * dt;
+        const gy = terrainY(o.position.x, o.position.z) + 0.1;
+        if (o.position.y < gy) {
+          o.position.y = gy;
+          if (b.vy < -4) { b.vy *= -0.3; b.vx *= 0.5; b.vz *= 0.5; b.sx *= 0.4; b.sy *= 0.4; b.sz *= 0.4; }
+          else { // settle: sheets lie flat (wires up or down), the welded frame sits upright like a collapsed shed
+            b.rest = true;
+            o.rotation.order = "XYZ";
+            if (o.userData.frame !== undefined) { o.rotation.set(rnd(-0.08, 0.08), o.rotation.y, rnd(-0.12, 0.12)); o.position.y = gy - 0.1 + o.userData.frame * o.scale.y - 0.08; }
+            else { o.rotation.set(Math.random() < 0.6 ? -Math.PI / 2 : Math.PI / 2, 0, rnd(0, 6.28)); o.position.y = gy - 0.06; }
+          }
+        }
+      } else if (b.t > 25) { // sink away after a while
+        o.position.y -= dt * 0.15;
+        if (b.t > 32) { scene.remove(o); fallingBits.splice(i, 1); }
+      }
+    }
+  }
+  function clearFallingBits() {
+    for (const b of fallingBits) scene.remove(b.obj);
+    fallingBits.length = 0;
+  }
+
+  const CORPSE_CAP = 160; // bodies kept on the field at once (wrecks are not counted and never removed)
+  function freezeCorpse(c, noShadow) {
+    c.frozen = true;
+    c.model.root.updateMatrixWorld(true);
+    c.model.root.traverse((o) => {
+      o.matrixAutoUpdate = false;
+      if (noShadow && o.isMesh) o.castShadow = false;
+    });
   }
 
   function killUnit(u, headshot, src) {
@@ -3127,6 +3497,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       G.enemies.splice(G.enemies.indexOf(u), 1);
       if (nvOn || heatOn) setUnitMats(u, null);
       puff(u.x, 0.5, u.z, 0x8a7a55, 0.7, 4);
+      if (u.model.shell) shedShell(u, true, false);
       if (u.def.vehicle) {
         spawnFx(u.x, 1.5, u.z, 0xff8a1f, 30, 12, 0.2, 1);
         puff(u.x, 1.5, u.z, 0x222222, 2, 8);
@@ -3287,7 +3658,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   function bossPack(body, kind, out) {
     if (window.VehicleRig) {
       const b = VehicleRig.boss(body, kind, { rider: () => buildSoldier(ENEMY_LOOK.rifle) });
-      if (out) out.animate = b.animate;
+      if (out) Object.assign(out, { animate: b.animate, turret: b.turret, shell: b.shell, frame: b.frame });
       return b.muzzle;
     }
     const rust = mat(0x6a5a40, { tex: "metal" }), dark = mat(0x1d1d1f, { tex: "grit" }), camo = mat(0x5d6a45, { tex: "camo" });
@@ -3370,7 +3741,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       const out = {};
       const muzzle = bossPack(body, def.look, out);
       scene.add(root);
-      return { root, body, legL: new THREE.Group(), legR: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), muzzle, marker: null, animate: out.animate };
+      return { root, body, legL: new THREE.Group(), legR: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), muzzle, marker: null, animate: out.animate, turret: out.turret, shell: out.shell, frame: out.frame, shellN: out.shell ? out.shell.length : 0 };
     }
     const k = def.modelScale || 1;
     const root = new THREE.Group();
@@ -3382,7 +3753,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       const e = VehicleRig.enemyTank(!!def.boss);
       body.add(e.group);
       scene.add(root);
-      return { root, body, legL: new THREE.Group(), legR: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), muzzle: e.muzzle, marker: null, animate: e.animate };
+      return { root, body, legL: new THREE.Group(), legR: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), muzzle: e.muzzle, marker: null, animate: e.animate, turret: e.turret };
     }
     const hullM = mat(def.boss ? 0x2d2a35 : 0x5e5543, { tex: "metal" }), dark = mat(0x1c1c1f, { tex: "grit" }), accent = mat(def.boss ? 0xb3202a : 0x7a2a2a);
     body.add(mesh(box(3.2, 1.1, 6.6), hullM, 0, 1.0, 0));
@@ -3402,7 +3773,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     muzzle.position.set(0, 0.15, -5.3);
     tur.add(muzzle);
     scene.add(root);
-    return { root, body, legL: new THREE.Group(), legR: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), muzzle, marker: null };
+    return { root, body, legL: new THREE.Group(), legR: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), muzzle, marker: null, turret: tur };
   }
 
   function spawnFriend(x, z) {
@@ -3410,12 +3781,20 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     if (heatOn) applyVision(v);
     return v;
   }
+  // put a freshly built model where its unit actually is. Models are created at the world origin (just in front
+  // of the start position) and would otherwise be drawn there for a frame before their first update moves them.
+  function placeModel(u) {
+    const gy = u.def && u.def.vehicle ? vgy(u.x, u.z) : terrainY(u.x, u.z);
+    u.model.root.position.set(u.x, gy, u.z);
+    u.model.root.rotation.y = u.yaw;
+  }
   function spawnFriendRaw(x, z) {
     const model = addSoldierModel(FRIEND_LOOK);
     const u = {
       team: "friend", x, z, yaw: 0, hp: 100, maxHp: 100, alive: true, r: 0.5, h: 1.85,
       cd: rnd(0, 0.5), thinkT: rnd(0, 0.3), target: null, walk: rnd(0, 6), speed: 0, model, slot: 0, aimYaw: 0
     };
+    placeModel(u);
     G.friends.push(u);
     return u;
   }
@@ -3447,6 +3826,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       u.eyes = eyes;
       u.cd = rnd(3, 8);
     }
+    placeModel(u);
     G.enemies.push(u);
     if (nvOn || heatOn) applyVision(u);
     if (def.boss) {
@@ -3527,12 +3907,13 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       for (const f of G.friends) f.hp = Math.min(f.maxHp, f.hp + 35);
       G.line = Math.min(LEVEL.lineHp, G.line + 2);
       spawnPickup(rnd(-12, 12), PLAYER_START.z + rnd(6, 14));
-      if (LEVEL.vehicle) {
-        if (apc && !apc.alive) {
-          removeApc();
-          spawnApc(0, LINE_Z - 14, LEVEL.vehicle);
-          setTimeout(() => msg(`A NEW ${apc ? apc.name : "VEHICLE"} HAS BEEN DELIVERED`, 2.2), 2600);
-        } else if (apc) apc.hp = Math.min(apc.maxHp, apc.hp + apc.maxHp * 0.4);
+      for (const v of [...vehs]) {
+        if (!v.alive) { // a replacement rolls in at the same parking spot
+          const kind = v.kind, [hx, hz] = v.home;
+          removeVehicle(v);
+          const nv = spawnApc(hx, hz, kind);
+          setTimeout(() => msg(`A NEW ${nv.name} HAS BEEN DELIVERED`, 2.2), 2600);
+        } else v.hp = Math.min(v.maxHp, v.hp + v.maxHp * 0.4);
       }
     } else if (G.waveState === "intermission") {
       G.timer -= dt;
@@ -3578,11 +3959,12 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       }
     }
     if (crushed) for (const c of crushed) breakCover(c, u.x, u.z);
-    if (apc && apc.alive && u !== apc) {
-      const dx = u.x - apc.x, dz = u.z - apc.z, d = Math.hypot(dx, dz), m = apc.r + u.r;
+    for (const v of vehs) {
+      if (!v.alive || u === v) continue;
+      const dx = u.x - v.x, dz = u.z - v.z, d = Math.hypot(dx, dz), m = v.r + u.r;
       if (d < m && d > 1e-4) {
-        u.x = apc.x + (dx / d) * m;
-        u.z = apc.z + (dz / d) * m;
+        u.x = v.x + (dx / d) * m;
+        u.z = v.z + (dz / d) * m;
       }
     }
     u.x = clamp(u.x, -FIELD_X, FIELD_X);
@@ -3674,6 +4056,31 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     return s;
   }
 
+  // squad movement: straight to the slot, but if a sandbag wall or other cover holds them up, walk along it
+  // (toward the nearer end, flipping if that fails) until they are clear
+  function friendMove(u, tx, tz, speed, dt, dist) {
+    u.fChk = (u.fChk === undefined ? 0.5 : u.fChk) - dt;
+    if (u.fChk <= 0) {
+      const moved = u.fLast ? Math.hypot(u.x - u.fLast[0], u.z - u.fLast[1]) : 99;
+      if (!u.detourT && moved < speed * 0.5 * 0.3 && dist > 2) {
+        let dir = Math.sign(tx - u.x) || (Math.random() < 0.5 ? -1 : 1);
+        for (const c of covers) { // go round the short way: toward the closer end of whatever is in the way
+          if (u.x > c.minx - 1 && u.x < c.maxx + 1 && u.z > c.minz - 1.2 && u.z < c.maxz + 1.2) { dir = u.x - c.minx < c.maxx - u.x ? -1 : 1; break; }
+        }
+        if (u.detourTries > 0) dir = -u.detourDir; // last detour didn't work: try the other way
+        u.detourDir = dir; u.detourT = 2.4; u.detourTries = (u.detourTries || 0) + 1;
+      } else if (moved > speed * 0.5 * 0.6) u.detourTries = 0;
+      u.fLast = [u.x, u.z]; u.fChk = 0.5;
+    }
+    if (u.detourT > 0) {
+      u.detourT -= dt;
+      if (u.detourT <= 0) u.detourT = 0;
+      const dz = Math.sign(tz - u.z) * 0.3; // mostly sideways, still edging toward the slot
+      return moveToward(u, u.x + u.detourDir * 2, u.z + dz * 2, speed, dt);
+    }
+    return moveToward(u, tx, tz, speed, dt);
+  }
+
   // advance toward (tx,tz); strafes sideways at random intervals, and breaks out when stuck on terrain / walls
   function enemyMove(u, tx, tz, speed, dt) {
     u.strafeT = (u.strafeT === undefined ? rnd(1.5, 5) : u.strafeT) - dt;
@@ -3722,7 +4129,9 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   function aimAt(shooter, target, spread, dmg) {
     const m = shooter.model.muzzle;
     m.getWorldPosition(_mz);
-    const ox = shooter.x, oy = (shooter.gy || 0) + 1.4 * (shooter.def ? shooter.def.scale : 1), oz = shooter.z;
+    // a squadmate down in the deep trench steps up onto the fire step to shoot
+    const sgy = shooter.team === "friend" ? Math.max(shooter.gy || 0, -FRONT_DEPTH - 0.05) : shooter.gy || 0;
+    const ox = shooter.x, oy = sgy + 1.4 * (shooter.def ? shooter.def.scale : 1), oz = shooter.z;
     const tx = target.x, ty = (target.gy || 0) + 1.25 * (target.def ? target.def.scale : 1), tz = target.z;
     const dx = tx - ox, dy = ty - oy, dz = tz - oz;
     const len = Math.hypot(dx, dy, dz) || 1;
@@ -3764,16 +4173,17 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     let slotX = (idx - (total - 1) / 2) * Math.min(9, 60 / Math.max(total, 1)) + (idx % 2 ? 2 : -2);
     let slotZ = ord.z + (ord.trench ? 0 : (idx % 2) * 2.8);
     let follow = false;
-    if (ord.follow) { // loose formation around whoever you are controlling: a staggered wedge behind and to the sides
+    if (ord.follow) { // loose fan around whoever you are controlling, spread out toward the enemy side (-z).
+      // Laid out in world space, not off your facing, so looking around doesn't swing the squad round you.
       follow = true;
       const lead = G.inVeh && apc ? apc : player;
-      if (!u.fm) u.fm = { ph: rnd(0, 6.28), sp: rnd(0.25, 0.5), jx: rnd(-1.2, 1.2), jz: rnd(-1, 1) };
-      const fyaw = lead === apc ? apc.yaw : player.yaw;
-      const fwd = [-Math.sin(fyaw), -Math.cos(fyaw)], rgt = [Math.cos(fyaw), -Math.sin(fyaw)];
-      const rank = (idx >> 1) + 1, sideSgn = idx % 2 ? 1 : -1;
-      const back = (lead === apc ? 6 : 2.8) + rank * 2.6 + u.fm.jz, side = sideSgn * ((lead === apc ? 4.5 : 2.4) + rank * 1.5 + u.fm.jx * 0.6) * (1 + 0.1 * Math.sin(G.time * u.fm.sp + u.fm.ph));
-      slotX = lead.x - fwd[0] * back + rgt[0] * side;
-      slotZ = lead.z - fwd[1] * back + rgt[1] * side;
+      if (!u.fm) u.fm = { ph: rnd(0, 6.28), sp: rnd(0.25, 0.5), jx: rnd(-0.12, 0.12), jz: rnd(-0.8, 0.8) };
+      const f = total > 1 ? idx / (total - 1) : 0.5; // 0..1 across the fan
+      let ang = (f - 0.5) * 2 * Math.min(1.25, 0.45 + total * 0.12) + u.fm.jx; // up to ~±72°, centred on the enemy
+      ang = (ang < 0 || (ang === 0 && idx % 2) ? -1 : 1) * Math.max(Math.abs(ang), 0.55); // keep your line of fire clear
+      const r = (lead === apc ? 8 : 4.2) + (idx % 2) * 2.2 + u.fm.jz + 0.4 * Math.sin(G.time * u.fm.sp + u.fm.ph);
+      slotX = lead.x + Math.sin(ang) * r * 1.25; // a little wider than deep
+      slotZ = lead.z - Math.cos(ang) * r * 0.95 + 0.3;
       slotZ = Math.min(slotZ, LINE_Z - 4);
       slotX = clamp(slotX, -FIELD_X + 3, FIELD_X - 3);
     }
@@ -3791,7 +4201,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     if (follow ? ds > (u.following ? 1.2 : 3.2) : ds > 1.5) {
       u.following = true;
       const speed = follow ? clamp(ds * 1.1 + 1.5, 2.2, 6.6) : ds > 18 ? 6.2 : 4.2;
-      u.speed = moveToward(u, slotX, slotZ, speed, dt);
+      u.speed = friendMove(u, slotX, slotZ, speed, dt, ds);
       moving = true;
     } else { u.speed = 0; u.following = false; }
 
@@ -3835,7 +4245,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     if (u.thinkT <= 0) {
       u.thinkT = rnd(0.25, 0.5);
       u.target = nearest(u, enemyTargets(), def.melee ? 60 : def.range + 10);
-      if (def.rocket && apc && apc.alive && Math.hypot(apc.x - u.x, apc.z - u.z) < def.range) u.target = apc;
+      if (def.rocket) { const v = nearVeh(u.x, u.z, def.range); if (v) u.target = v; }
     }
     if (u.target && !u.target.alive) u.target = null;
     if (def.sniper) return updateSniper(u, dt);
@@ -3886,27 +4296,37 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
         }
       } else u.phase = inRange ? "both" : "move";
 
+      const tur = def.vehicle && u.model.turret, px = u.x, pz = u.z;
       if (u.phase !== "fire") {
         u.speed = u.roadI !== undefined ? roadMove(u, tx, tz, def.speed, dt) : enemyMove(u, tx, tz, def.speed, dt);
         moving = true;
       } else u.speed = 0;
+      if (tur) { // armour: the hull points where it is driving, only the turret tracks the target
+        const mdx = u.x - px, mdz = u.z - pz;
+        if (mdx * mdx + mdz * mdz > 1e-6) u.yaw = lerpAngle(u.yaw, Math.atan2(-mdx, -mdz), Math.min(1, dt * 2.5));
+        if (u.aimYaw === undefined) u.aimYaw = u.yaw;
+      }
 
       if (inRange && (u.phase === "fire" || u.phase === "both")) {
         const want = Math.atan2(-(u.target.x - u.x), -(u.target.z - u.z));
-        u.yaw = lerpAngle(u.yaw, want, Math.min(1, dt * 8));
+        let onTarget = true;
+        if (tur) {
+          u.aimYaw = lerpAngle(u.aimYaw, want, Math.min(1, dt * (def.boss ? 1.6 : 2.4)));
+          onTarget = Math.abs(Math.atan2(Math.sin(want - u.aimYaw), Math.cos(want - u.aimYaw))) < 0.2;
+        } else u.yaw = lerpAngle(u.yaw, want, Math.min(1, dt * 8));
         u.cd -= dt;
-        if (u.cd <= 0) {
+        if (u.cd <= 0 && onTarget) {
           u.cd = def.rate * rnd(0.8, 1.4);
           aimAt(u, u.target, def.spread * (moving ? 1.5 : 1), def.dmg);
           playAt(u, def.boss ? 1 : def.rocket || def.vehicle ? 0.9 : 0.6, def.rocket || def.vehicle ? "eheavy" : "eshot");
         }
-      } else {
-        u.yaw = lerpAngle(u.yaw, Math.atan2(-(tx - u.x), -(tz - u.z)), Math.min(1, dt * 6));
-      }
+      } else if (tur) u.aimYaw = lerpAngle(u.aimYaw, u.yaw, Math.min(1, dt * 1.2)); // turret drifts back to the front
+      else u.yaw = lerpAngle(u.yaw, Math.atan2(-(tx - u.x), -(tz - u.z)), Math.min(1, dt * 6));
+      if (tur) tur.rotation.y = Math.atan2(Math.sin(u.aimYaw - u.yaw), Math.cos(u.aimYaw - u.yaw));
     }
 
     if (u.model.body.userData.riders) updateRiders(u, dt);
-    if (u.roadI !== undefined) u.yaw = lerpAngle(u.yaw, Math.atan2(-(tx - u.x), -(tz - u.z)), Math.min(1, dt * 4)); // hull follows the road
+    if (u.roadI !== undefined && !u.model.turret) u.yaw = lerpAngle(u.yaw, Math.atan2(-(tx - u.x), -(tz - u.z)), Math.min(1, dt * 4)); // hull follows the road
     pushOutCovers(u);
     if (u.z >= LINE_Z - 1) return breach(u);
     poseUnit(u, dt, moving);
@@ -4096,6 +4516,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     if (firstPerson) {
       _mz.set(origin.x + dx * 0.8 + Math.cos(player.yaw) * 0.15, origin.y - 0.2, origin.z + dz * 0.8 - Math.sin(player.yaw) * 0.15);
       flashAt(_mz, 0.14);
+      if (viewModel) viewModel.kick();
     }
     recoilKick = Math.min(0.05, recoilKick + w.kick * 2);
     player.pitch += w.kick + recoilKick * 0.15;
@@ -4240,7 +4661,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     if (G.piloting || G.mode !== "playing") return;
     if (G.inVeh) return toggleVehicle();
     const c = nearCrate();
-    const dv = apc && apc.alive ? Math.hypot(apc.x - player.x, apc.z - player.z) : 1e9;
+    const nv = nearVeh(player.x, player.z), dv = nv ? Math.hypot(nv.x - player.x, nv.z - player.z) : 1e9;
     if (c && Math.hypot(c.x - player.x, c.z - player.z) <= dv) return resupply();
     toggleVehicle();
   }
@@ -4455,8 +4876,13 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   function detonateMissile(M, gy) {
     const t = M.t;
     if (t && t.alive && Math.hypot(t.x - M.x, t.z - M.z) < t.r + 2.5) {
-      // tandem warhead through the thin roof armour: a tank dies in one or two hits, boss tanks take more
-      damageUnit(t, rnd(580, 820) * (t.def.boss ? 0.5 : 1), false, true, "javelin");
+      // tandem warhead through the thin roof armour: a standard tank is knocked out by one hit 90% of the time;
+      // otherwise it is left crippled (warhead + blast stay under its full health). Boss tanks take several.
+      let dmg;
+      if (t.def.boss) dmg = rnd(290, 410);
+      else if (t.def.vehicle) dmg = Math.random() < 0.9 ? t.maxHp * 1.1 : rnd(480, 640);
+      else dmg = rnd(580, 820);
+      damageUnit(t, dmg, false, true, "javelin");
       STATS.hits++;
       hitMarker(false);
     }
@@ -4756,6 +5182,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   }
 
   function updateCamera(dt) {
+    if (viewModel && G.mode !== "playing") viewModel.root.visible = false;
     if (G.mode === "menu") return updateMenuCamera(dt);
     const origin = camRayOrigin();
     const cp = Math.cos(player.pitch + recoilKick * 0.5), sp = Math.sin(player.pitch + recoilKick * 0.5);
@@ -4824,9 +5251,9 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     }
     mctx.fillStyle = "#60a5fa";
     for (const f of G.friends) mctx.fillRect(px(f.x) - 2, pz(f.z) - 2, 4, 4);
-    if (apc) {
-      mctx.fillStyle = apc.alive ? "#9ca3af" : "#444";
-      mctx.fillRect(px(apc.x) - 3, pz(apc.z) - 5, 6, 10);
+    for (const v of vehs) {
+      mctx.fillStyle = v.alive ? "#9ca3af" : "#444";
+      mctx.fillRect(px(v.x) - 3, pz(v.z) - 5, 6, 10);
     }
     mctx.fillStyle = "#fb923c";
     for (const m of mines) mctx.fillRect(px(m.x) - 2, pz(m.z) - 2, 4, 4);
@@ -4895,10 +5322,10 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     else if (G.inVeh) pr.textContent = `E — exit ${apc.name}`;
     else {
       const c = nearCrate();
-      const dv = apc && apc.alive ? Math.hypot(apc.x - player.x, apc.z - player.z) : 1e9;
+      const nv = nearVeh(player.x, player.z), dv = nv ? Math.hypot(nv.x - player.x, nv.z - player.z) : 1e9;
       const K = pad.active ? "A" : "E";
       if (c && Math.hypot(c.x - player.x, c.z - player.z) <= dv) pr.textContent = `${K} — resupply (ammo · grenades · mines · javelin)`;
-      else if (dv < 5.5) pr.textContent = `${K} — enter ${apc.name}`;
+      else if (dv < 5.5) pr.textContent = `${K} — enter ${nv.name}`;
       else pr.textContent = "";
     }
     const bossWave = G.waveIdx >= LEVEL.waves.length;
@@ -4971,7 +5398,8 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     Object.assign(player, { x: PLAYER_START.x, z: PLAYER_START.z, yaw: 0, pitch: 0.05, hp: player.maxHp, alive: true, fireCd: 0 });
     resetLoadout();
     $("boss").classList.add("hidden");
-    if (LEVEL.vehicle) spawnApc(0, 31, LEVEL.vehicle);
+    levelVehicles().forEach((kind, i) => { const [x, z] = vehicleSpot(i); spawnApc(x, z, kind); });
+    apc = vehs[0] || null;
     for (let i = 0; i < Math.min(LEVEL.squadStart, LEVEL.maxSquad || MAX_SQUAD); i++) {
       spawnFriend(rnd(-20, 20), LINE_Z + 8);
     }
@@ -5099,11 +5527,27 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   function levelMeta(i) {
     return `<span>Best <b>${PROG.best[i] || 0}</b> kills</span><span>Total <b>${PROG.total[i] || 0}</b></span><span>${PROG.done.includes(i) ? "<b>✓ Beaten</b>" : "Not beaten"}</span>`;
   }
+  // what you get to use on a level, listed under its description
+  function levelKit(L) {
+    const sq = Math.min(L.squadStart, L.maxSquad || MAX_SQUAD), mx = L.maxSquad || MAX_SQUAD;
+    const k = [
+      `You + ${sq} squadmates` + (sq < mx ? ` (up to ${mx})` : ""),
+      "Standard loadout" // rifle, pistol, shovel, javelin, grenades and mines: the same on every level
+    ];
+    for (const v of levelVehicles(L)) k.push(v === "tank" ? "Main battle tank" : "Bradley APC (25mm + gunner sight)");
+    if (L.night) k.push("Night vision + thermal");
+    if (L.drones) k.push("Strike drones + bomber drone");
+    if (L.reinforcements) k.push(`+${L.reinforcements} reinforcement${L.reinforcements > 1 ? "s" : ""} per wave`);
+    return k;
+  }
   function showLevelDetail(i) {
     const L = LEVELS[i];
     $("lvName").textContent = L.name;
     $("lvPic").style.backgroundImage = `url(assets/levels/lv${i + 1}.jpg)`;
     $("lvDesc").textContent = L.desc;
+    const ul = $("lvKit");
+    ul.innerHTML = "";
+    for (const t of levelKit(L)) { const li = document.createElement("li"); li.textContent = t; ul.append(li); }
     $("lvMeta").innerHTML = levelMeta(i);
   }
   function selectLevel(i) {
@@ -5379,10 +5823,12 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     if (statSaveT <= 0) { statSaveT = 15; saveStats(); }
     padLook(dt);
     updatePlayer(dt);
+    updateViewModel(dt);
     updateJavelin(dt);
     updateGrenades(dt);
     updateMines(dt);
     updateApcVisual(dt);
+    updateFallingBits(dt);
     updateDebris(dt);
     updateVehicleAudio(dt);
     updateStrikeDrones(dt);
@@ -5400,14 +5846,28 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     for (const e of [...G.enemies]) updateEnemy(e, dt);
     if (G.mode !== "playing") return;
 
+    // the dead stay where they fell for the whole level. Once a body has settled it is frozen (no more posing,
+    // no matrix updates, no shadow) so it costs little; only bodies beyond CORPSE_CAP (oldest first) sink away.
+    // Vehicle wrecks always stay.
+    let bodies = 0;
     for (let i = G.corpses.length - 1; i >= 0; i--) {
-      const c = G.corpses[i];
+      const c = G.corpses[i], veh = c.def && c.def.vehicle;
+      if (!veh && !c.sinkT) bodies++;
+      if (!veh && !c.sinkT && bodies > CORPSE_CAP) c.sinkT = 0.001;
+      if (c.sinkT) { // sink into the ground, then go
+        c.sinkT += dt;
+        c.model.root.position.y -= dt * 0.5;
+        if (c.frozen) c.model.root.updateMatrix(), c.model.root.updateMatrixWorld(true);
+        if (c.sinkT > 2) { scene.remove(c.model.root); G.corpses.splice(i, 1); }
+        continue;
+      }
+      if (c.frozen) {
+        if (veh && c.deathT < 8) { c.deathT += dt; if (Math.random() < dt * 6) puff(c.x + rnd(-1, 1), 2.2, c.z + rnd(-1, 1), 0x1a1a1a, 1.1, 1); }
+        continue;
+      }
       poseUnit(c, dt, false);
-      if (c.def && c.def.vehicle && c.deathT < 8 && Math.random() < dt * 6) puff(c.x + rnd(-1, 1), 2.2, c.z + rnd(-1, 1), 0x1a1a1a, 1.1, 1);
-      if (c.deathT > 9) {
-        scene.remove(c.model.root);
-        G.corpses.splice(i, 1);
-      } else if (c.deathT > 7) c.model.root.position.y -= dt * 0.5;
+      if (veh && Math.random() < dt * 6) puff(c.x + rnd(-1, 1), 2.2, c.z + rnd(-1, 1), 0x1a1a1a, 1.1, 1);
+      if (c.deathT > (veh ? 2.5 : 3)) freezeCorpse(c, !veh);
     }
 
     for (let i = G.pickups.length - 1; i >= 0; i--) {
@@ -5512,5 +5972,5 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     begin(startIdx);
   }
 
-  window.__g = { treeData, debris, breakCover, setCapture, renderFrame, begin, openMenu, menuBackdrop, togglePilot, toggleVehicle, launchStrike, LEVELS, keys, get renderer() { return renderer; }, surfaces, mouse, jav, missiles, groundY, setVision, toggleNV, nv: () => visionMode(), eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
+  window.__g = { damageUnit, vehs, CRATES, fallingBits, treeData, debris, breakCover, setCapture, renderFrame, begin, openMenu, menuBackdrop, togglePilot, toggleVehicle, launchStrike, LEVELS, keys, get renderer() { return renderer; }, surfaces, mouse, jav, missiles, groundY, setVision, toggleNV, nv: () => visionMode(), eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
 })();

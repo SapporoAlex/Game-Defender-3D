@@ -153,9 +153,12 @@
   #lvPic { position: absolute; left: 0; top: 0; bottom: 0; width: 300px; background: center / cover no-repeat; filter: saturate(.85) contrast(1.08); }
   #lvPic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 55%, #101316 100%), radial-gradient(120% 100% at 50% 50%, transparent 55%, rgba(0,0,0,.5)); }
   /* fixed-size detail box: hovering never moves anything below it */
-  #lvDetail { position: relative; margin-top: 16px; padding: 18px 22px 18px 326px; height: 168px; overflow: hidden; display: flex; flex-direction: column; }
+  #lvDetail { position: relative; margin-top: 16px; padding: 18px 22px 18px 326px; height: 262px; overflow: hidden; display: flex; flex-direction: column; }
   #lvName { font-size: 22px; letter-spacing: 3px; text-transform: uppercase; color: #fff; }
   #lvDesc { margin-top: 8px; font-family: "Segoe UI", -apple-system, Arial, sans-serif; font-size: 14.5px; line-height: 1.55; color: #c6ccd2; }
+  #lvKit { margin: 8px 0 10px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; font-family: "Segoe UI", -apple-system, Arial, sans-serif; font-size: 13px; color: #e3d9a8; }
+  #lvKit li { position: relative; padding-left: 13px; }
+  #lvKit li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; background: #ffd500; transform: rotate(45deg); }
   #lvMeta { margin-top: auto; display: flex; gap: 26px; font-size: 13px; letter-spacing: 2px; color: #8a929a; text-transform: uppercase; }
   #lvMeta b { color: #fff; font-weight: 400; }
   .rowBtns { display: flex; gap: 12px; margin-top: 18px; align-items: center; }
@@ -300,7 +303,7 @@
     <section class="pane" id="pLevels">
       <h2>Select Mission</h2><div class="ph">Every mission is open · beaten missions carry the trident</div>
       <div id="levels"></div>
-      <div id="lvDetail" class="card"><div id="lvPic"></div><div id="lvName"></div><div id="lvDesc"></div><div id="lvMeta"></div></div>
+      <div id="lvDetail" class="card"><div id="lvPic"></div><div id="lvName"></div><div id="lvDesc"></div><ul id="lvKit"></ul><div id="lvMeta"></div></div>
       <div class="rowBtns"><button class="btn" id="lvGo">Deploy</button><button class="btn ghost" data-back>Back</button></div>
     </section>
     <section class="pane" id="pStats">
