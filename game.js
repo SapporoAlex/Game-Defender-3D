@@ -349,12 +349,17 @@
     gear: new THREE.MeshBasicMaterial({ color: 0x5a5a5a, fog: false }),
     corpse: new THREE.MeshBasicMaterial({ color: 0x8e8e8e, fog: false }),
     veh: new THREE.MeshBasicMaterial({ color: 0x9a9a9a, fog: false }),
-    wreck: new THREE.MeshBasicMaterial({ color: 0x585858, fog: false })
+    wreck: new THREE.MeshBasicMaterial({ color: 0x585858, fog: false }),
+    // night-level snipers wear thermal-masking cloaks: barely warmer than the ground, and they fade into the
+    // thermal haze with distance instead of glowing at any range
+    cloak: new THREE.MeshBasicMaterial({ color: 0x484848 }),
+    cloakFace: new THREE.MeshBasicMaterial({ color: 0x777777 })
   };
   const SKIN_HEX = 0xd2a679;
   function heatUnitMat(u, m) {
     if (u.def && u.def.vehicle) return u.alive ? HEAT.veh : HEAT.wreck;
     if (!u.alive) return HEAT.corpse;
+    if (u.def && u.def.sniper && LEVEL.night) return !m.map && m.color && m.color.getHex() === SKIN_HEX ? HEAT.cloakFace : HEAT.cloak;
     if (m.userData && m.userData.heat) return HEAT[m.userData.heat];
     const c = m.color;
     if (!m.map && c && c.getHex() === SKIN_HEX) return HEAT.hot; // faces
@@ -1056,8 +1061,9 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     g.rotation.y = yaw;
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     worldGroup.add(g);
-    const r = 1.05; // posts and panel stop bullets
-    covers.push({ minx: x - r, maxx: x + r, minz: z - r * 0.35, maxz: z + r * 0.35, y0: gy, h: gy + B + PH });
+    const r = 1.05; // posts and panel stop bullets; enough fire, a blast or a tank brings it down in splinters
+    covers.push({ minx: x - r, maxx: x + r, minz: z - r * 0.35, maxz: z + r * 0.35, y0: gy, h: gy + B + PH,
+      d: { hp: 150, max: 150, kind: "crate", bullet: 0.35, blast: 1.4, crush: true, obj: g, deb: ["plank"], dust: 0x7a6248 } });
   }
 
   function buildRoadFeatures() {
@@ -1105,9 +1111,9 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     wm.renderOrder = 2;
     wm.onBeforeRender = () => { wTex.offset.y = -performance.now() / 9000; };
     worldGroup.add(wm);
-    { // propaganda billboard on the verge, facing down the road toward the bridge
-      const z = -24, x = roadXAt(z) + 8;
-      buildPropagandaBoard(x, z, 0.3);
+    { // propaganda billboard on the enemy side of the river, on the verge facing the oncoming enemy
+      const z = -104, x = roadXAt(z) + 8;
+      buildPropagandaBoard(x, z, 0.2);
     }
     // four burnt-out cars along the road
     const cars = [[0.17, -1.3, 0.25], [0.33, 1.8, -0.5], [0.8, -1.6, 0.35], [0.92, 1.2, -0.2]];
@@ -1677,6 +1683,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     puff(cx, cy, cz, d.dust || 0xb0a590, 1.2 + Math.min(2, vol * 0.1), 9);
     sfxAt("impact", cx, cz, { vol: 0.8, gap: 0.12 });
     for (const l of d.link || []) breakCover(l, fx, fz);
+    if (d.onBreak) d.onBreak();
   }
   function coverBlast(x, y, z, radius, dmg) {
     for (const c of covers.slice()) {
@@ -3338,6 +3345,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     }
     for (const c of covers) {
       if (c.lip && Math.max(c.minx - ox, 0, ox - c.maxx) ** 2 + Math.max(c.minz - oz, 0, oz - c.maxz) ** 2 < 49) continue; // resting the rifle on the bags
+      if (c.jamUnit && Math.hypot(c.jamUnit.x - ox, c.jamUnit.z - oz) < c.jamUnit.r + 3) continue; // the tank's own guns fire past its jammer
       const t = rayAABB(ox, oy, oz, dx, dy, dz, c, best.t);
       if (t > 0 && t < best.t) best = { t, kind: "cover", cover: c };
     }
@@ -3357,6 +3365,10 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
         if (ya < 0 || ya > u.h) continue;
         best = { t, kind: "unit", unit: u, y: ya };
       }
+    }
+    if (best.kind === "unit" && jammed(best.unit) && Math.hypot(best.unit.x - ox, best.unit.z - oz) > best.unit.r + 3) { // the jammer box sits inside the tank's hit cylinder
+      const tj = rayAABB(ox, oy, oz, dx, dy, dz, best.unit.jam, best.t + best.unit.r * 2.2);
+      if (tj > 0) best = { t: tj, kind: "cover", cover: best.unit.jam };
     }
     return best;
   }
@@ -3478,7 +3490,31 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     });
   }
 
+  // the Terminator's jammer: a small destructible box riding on its turret (see castRay / canLock)
+  const _jw = new THREE.Vector3();
+  function addJammer(u) {
+    u.jam = { minx: 0, maxx: 0, minz: 0, maxz: 0, y0: 0, h: 0, jamUnit: u,
+      d: { hp: 300, max: 300, kind: "crate", bullet: 1, blast: 1.2, obj: u.model.jammer, deb: ["chunk"], dust: 0x3f8f2f,
+        onBreak: () => { if (u.alive) { msg("JAMMER DESTROYED — JAVELIN CAN LOCK THE TERMINATOR", 2.6); sfx("alarm", { vol: 0.6 }); } } } };
+    covers.push(u.jam);
+    updateJammer(u);
+  }
+  function updateJammer(u) {
+    const j = u.jam;
+    u.model.root.updateMatrixWorld(true);
+    u.model.jammer.getWorldPosition(_jw);
+    const hw = 0.55, hh = 0.5;
+    j.minx = _jw.x - hw; j.maxx = _jw.x + hw; j.minz = _jw.z - hw; j.maxz = _jw.z + hw; j.y0 = _jw.y - hh; j.h = _jw.y + hh;
+  }
+  function jammed(u) { return !!(u && u.jam && !u.jam.d.dead); }
+  function dropJammer(u) {
+    if (!u.jam) return;
+    const i = covers.indexOf(u.jam);
+    if (i >= 0) covers.splice(i, 1);
+  }
+
   function killUnit(u, headshot, src) {
+    dropJammer(u);
     u.alive = false;
     u.deathT = 0;
     u.fallDir = Math.random() < 0.5 ? 1 : -1;
@@ -3658,7 +3694,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   function bossPack(body, kind, out) {
     if (window.VehicleRig) {
       const b = VehicleRig.boss(body, kind, { rider: () => buildSoldier(ENEMY_LOOK.rifle) });
-      if (out) Object.assign(out, { animate: b.animate, turret: b.turret, shell: b.shell, frame: b.frame });
+      if (out) Object.assign(out, { animate: b.animate, turret: b.turret, shell: b.shell, frame: b.frame, jammer: b.jammer });
       return b.muzzle;
     }
     const rust = mat(0x6a5a40, { tex: "metal" }), dark = mat(0x1d1d1f, { tex: "grit" }), camo = mat(0x5d6a45, { tex: "camo" });
@@ -3741,7 +3777,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       const out = {};
       const muzzle = bossPack(body, def.look, out);
       scene.add(root);
-      return { root, body, legL: new THREE.Group(), legR: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), muzzle, marker: null, animate: out.animate, turret: out.turret, shell: out.shell, frame: out.frame, shellN: out.shell ? out.shell.length : 0 };
+      return { root, body, legL: new THREE.Group(), legR: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), muzzle, marker: null, animate: out.animate, turret: out.turret, shell: out.shell, frame: out.frame, jammer: out.jammer, shellN: out.shell ? out.shell.length : 0 };
     }
     const k = def.modelScale || 1;
     const root = new THREE.Group();
@@ -3827,6 +3863,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       u.cd = rnd(3, 8);
     }
     placeModel(u);
+    if (u.model.jammer) addJammer(u);
     G.enemies.push(u);
     if (nvOn || heatOn) applyVision(u);
     if (def.boss) {
@@ -3864,7 +3901,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     if (G.waveState !== "spawning") return;
     G.spawnTimer -= dt;
     if (G.spawnTimer > 0) return;
-    if (G.spawnQueue[0] === "sniper" && LEVEL.boss.sniper) { // snipers arrive in pairs: next pair once the last pair is dead, or after a while
+    if (G.spawnQueue[0] === "sniper" && LEVEL.night && LEVEL.boss.sniper) { // (the night level's all-sniper finale only) // snipers arrive in pairs: next pair once the last pair is dead, or after a while
       const alive = G.enemies.filter((e) => e.def.sniper).length;
       G.snipeWait = (G.snipeWait || 0) + dt;
       if (alive > 0 && G.snipeWait < 45) { G.spawnTimer = 0; return; }
@@ -3939,7 +3976,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     let crushed = null;
     if (heavy) crushTrees(u.x, u.z, u.r);
     for (const c of covers) {
-      if (c.floor || feet >= c.h - 0.4 || head <= (c.y0 || 0)) continue; // standing on top of it / walking underneath it
+      if (c.floor || c.jamUnit || feet >= c.h - 0.4 || head <= (c.y0 || 0)) continue; // standing on top of it / walking underneath it (the jammer rides on its tank)
       const px = clamp(u.x, c.minx, c.maxx), pz = clamp(u.z, c.minz, c.maxz);
       let dx = u.x - px, dz = u.z - pz;
       const d2 = dx * dx + dz * dz;
@@ -4065,6 +4102,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       if (!u.detourT && moved < speed * 0.5 * 0.3 && dist > 2) {
         let dir = Math.sign(tx - u.x) || (Math.random() < 0.5 ? -1 : 1);
         for (const c of covers) { // go round the short way: toward the closer end of whatever is in the way
+          if (c.jamUnit) continue;
           if (u.x > c.minx - 1 && u.x < c.maxx + 1 && u.z > c.minz - 1.2 && u.z < c.maxz + 1.2) { dir = u.x - c.minx < c.maxx - u.x ? -1 : 1; break; }
         }
         if (u.detourTries > 0) dir = -u.detourDir; // last detour didn't work: try the other way
@@ -4240,6 +4278,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   }
 
   function updateEnemy(u, dt) {
+    if (u.jam && !u.jam.d.dead) updateJammer(u);
     const def = u.def;
     u.thinkT -= dt;
     if (u.thinkT <= 0) {
@@ -4582,6 +4621,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
         g.vz *= 0.6;
       }
       for (const c of covers) {
+        if (c.jamUnit) continue;
         if (g.y < c.h && g.y > (c.y0 || 0) && g.x > c.minx - 0.1 && g.x < c.maxx + 0.1 && g.z > c.minz - 0.1 && g.z < c.maxz + 0.1) {
           g.x = ox;
           g.z = oz;
@@ -4718,7 +4758,8 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     seekerTone(0, 0);
   }
 
-  const canLock = (u) => u && u.alive && u.team === "enemy" && u.type !== "overlord";
+  // the Terminator's jammer blocks the seeker until it has been shot off the turret
+  const canLock = (u) => u && u.alive && u.team === "enemy" && !jammed(u);
   const aimPointOf = (u, out) => out.set(u.x, (u.gy === undefined ? terrainY(u.x, u.z) : u.gy) + u.h * 0.7, u.z);
 
   function updateJavelin(dt) {
@@ -4751,8 +4792,8 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     laserDot.position.set(end.x - dx * 0.15, end.y - dy * 0.15, end.z - dz * 0.15);
     laserDot.scale.setScalar(0.06 + hit.t * 0.0035);
 
-    const u = hit.kind === "unit" ? hit.unit : null;
-    jav.noLock = !!(u && u.alive && u.type === "overlord");
+    const u = hit.kind === "unit" ? hit.unit : hit.kind === "cover" && hit.cover.jamUnit ? hit.cover.jamUnit : null;
+    jav.noLock = !!(u && u.alive && jammed(u));
     if (canLock(u) && player.wp.javelin.ammo > 0) {
       if (u !== jav.target) { jav.target = u; jav.lockT = 0; }
       jav.lostT = 0;
@@ -4772,7 +4813,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     if (press) {
       if (player.wp.javelin.ammo <= 0) { sfx("click", { vol: 1 }); msg("NO MISSILE — RESUPPLY AT A CRATE", 1.4); }
       else if (jav.locked) fireJavelin(jav.target);
-      else if (jav.noLock) msg("SEEKER JAMMED — CAN'T LOCK THE TERMINATOR", 1.4);
+      else if (jav.noLock) msg("SEEKER JAMMED — SHOOT OFF THE GREEN JAMMER FIRST", 1.6);
       else msg("NO LOCK — HOLD THE LASER ON A TARGET", 1.2);
     }
   }
@@ -4879,7 +4920,8 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       // tandem warhead through the thin roof armour: a standard tank is knocked out by one hit 90% of the time;
       // otherwise it is left crippled (warhead + blast stay under its full health). Boss tanks take several.
       let dmg;
-      if (t.def.boss) dmg = rnd(290, 410);
+      if (t.type === "overlord") dmg = t.maxHp * rnd(0.27, 0.3); // jammer gone: with the blast, about a third of the Terminator
+      else if (t.def.boss) dmg = rnd(290, 410);
       else if (t.def.vehicle) dmg = Math.random() < 0.9 ? t.maxHp * 1.1 : rnd(480, 640);
       else dmg = rnd(580, 820);
       damageUnit(t, dmg, false, true, "javelin");
@@ -5165,7 +5207,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     removeApc();
     G.inVeh = false;
     G.piloting = false;
-    for (const u of [...G.friends, ...G.enemies, ...G.corpses]) scene.remove(u.model.root);
+    for (const u of [...G.friends, ...G.enemies, ...G.corpses]) { scene.remove(u.model.root); dropJammer(u); }
     for (const p of G.pickups) scene.remove(p.g);
     G.friends = []; G.enemies = []; G.corpses = []; G.pickups = []; G.spawnQueue = [];
     G.boss = null;
@@ -5241,7 +5283,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     mctx.fillStyle = "rgba(255,65,54,.9)";
     mctx.fillRect(0, pz(LINE_Z) - 1, w, 3);
     mctx.fillStyle = "rgba(120,90,50,.9)";
-    for (const c of covers) mctx.fillRect(px(c.minx), pz(c.minz), Math.max(2, px(c.maxx) - px(c.minx)), 3);
+    for (const c of covers) if (!c.jamUnit) mctx.fillRect(px(c.minx), pz(c.minz), Math.max(2, px(c.maxx) - px(c.minx)), 3);
     mctx.fillStyle = "#ef4444";
     for (const e of G.enemies) {
       const y = pz(e.z);
@@ -5376,7 +5418,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     G.inVeh = false;
     G.apcHeat = 0;
     G.apcLock = false;
-    for (const u of [...G.friends, ...G.enemies, ...G.corpses]) scene.remove(u.model.root);
+    for (const u of [...G.friends, ...G.enemies, ...G.corpses]) { scene.remove(u.model.root); dropJammer(u); }
     for (const p of G.pickups) scene.remove(p.g);
     G.friends = [];
     G.enemies = [];

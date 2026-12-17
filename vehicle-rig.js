@@ -525,7 +525,7 @@
   function boss(body, kind, opts = {}) {
     const muzzle = new THREE.Object3D();
     const DK = 0x1d1d1f, STEEL = 0x3c4144;
-    let anim, tur = null;
+    let anim, tur = null, jammer = null;
     if (kind === "hedgehog") return hedgehog(body);
     if (kind === "washer") {
       anim = enemyHull(body, 0x6a5a40, { accent: 0x4a3a28, camo: 0.2 });
@@ -582,6 +582,15 @@
       tur.add(M(tp));
       muzzle.position.set(0, 0.35, -5.4);
       tur.add(muzzle);
+      // seeker jammer: a green box between the cannons. A separate mesh so it can be shot off the turret.
+      jammer = new THREE.Group();
+      jammer.position.set(0, 0.42, -1.55);
+      jammer.add(M([
+        B(0.56, 0.5, 0.8, 0.06, 0, 0, 0, 0x3f8f2f), B(0.46, 0.06, 0.6, 0.02, 0, 0.27, 0.02, 0x2c6620),          // housing + lid
+        B(0.4, 0.3, 0.04, 0.02, 0, 0.02, -0.41, 0x1a1d1a), B(0.3, 0.06, 0.02, 0.01, 0, 0.08, -0.43, 0x9cff6a),   // emitter face + glowing strip
+        CY(0.018, 0.018, 0.5, -0.18, 0.5, 0.25, DK, { seg: 5 }), CY(0.018, 0.018, 0.38, 0.18, 0.44, 0.25, DK, { seg: 5 }) // whip antennas
+      ]));
+      tur.add(jammer);
       for (const [i, c] of [[0, 0xf2f2f2], [1, 0x1f4fb0], [2, 0xd32b2b]]) { // Russian tricolour on the turret rear
         const f = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.13, 0.05), new THREE.MeshBasicMaterial({ color: c }));
         f.position.set(0, 0.2 + (2 - i) * 0.14, 1.58);
@@ -589,7 +598,7 @@
       }
       body.add(M([CY(0.02, 0.03, 2.0, 1.2, 4.0, 2.6, DK, { seg: 6 })]));
     }
-    return { muzzle, turret: tur, animate: makeAnimate(anim) };
+    return { muzzle, turret: tur, jammer, animate: makeAnimate(anim) };
   }
 
   global.VehicleRig = { apc, tank, enemyTank, boss, version: 1 };
