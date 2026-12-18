@@ -75,21 +75,21 @@
 
   // ---- looks (same colours the game uses)
   const LOOKS = [
-    { name: "Squad", o: { uniform: 0x4d6b3a, pants: 0x46603a, helmet: 0x3a4d2a, vest: 0x2e3f22, band: 0x2f7be0, marker: 0x4aa8ff, nvg: true, vary: true, heads: ["helmet", "helmet|stubble", "helmet|beard", "helmet"], kit: ["antenna"], kitOpt: ["canteen", "holster"] } },
-    { name: "Player", o: { uniform: 0x56753f, pants: 0x4a6640, helmet: 0x2f3f22, vest: 0x24331a, band: 0xffd500, pack: 0x2c3a20, extras: true, nvg: true, head: "helmet|stubble", kit: ["antenna", "holster", "canteen"] } },
-    { name: "Enemy rifle", o: { uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, mask: 0x242424, scarf: 0x9c8f6a, cap: 0x2f3a2c, patch: 0xc01c28,
+    { name: "Squad", o: { camo: "pixel", uniform: 0x4d6b3a, pants: 0x46603a, helmet: 0x3a4d2a, vest: 0x2e3f22, band: 0x2f7be0, marker: 0x4aa8ff, nvg: true, vary: true, heads: ["helmet", "helmet|stubble", "helmet|beard", "helmet"], kit: ["antenna"], kitOpt: ["canteen", "holster"] } },
+    { name: "Player", o: { camo: "pixel", uniform: 0x56753f, pants: 0x4a6640, helmet: 0x2f3f22, vest: 0x24331a, band: 0xffd500, pack: 0x2c3a20, extras: true, nvg: true, head: "helmet|stubble", kit: ["antenna", "holster", "canteen"] } },
+    { name: "Enemy rifle", o: { camo: "woodland", uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, mask: 0x242424, scarf: 0x9c8f6a, cap: 0x2f3a2c, patch: 0xc01c28,
       heads: ["helmet|mask", "helmet|mask", "helmet|beard|glasses", "shemagh|mask|glasses", "beanie|beard", "cap|stubble", "helmet|stubble", "helmet|beard"], kit: ["grenades", "holster"], kitOpt: ["antenna", "canteen", "satchel"] } },
-    { name: "Runner", o: { uniform: 0x8a8a7a, pants: 0x4a4a42, helmet: 0x6a6a5a, rifle: false, vary: true, cap: 0x3a3a44, patch: 0xc01c28, scarf: 0x7a7258,
+    { name: "Runner", o: { camo: "woodland", uniform: 0x8a8a7a, pants: 0x4a4a42, helmet: 0x6a6a5a, rifle: false, vary: true, cap: 0x3a3a44, patch: 0xc01c28, scarf: 0x7a7258,
       heads: ["headband|stubble", "beanie|beard", "cap|stubble", "bare|beard", "hood|mask", "bare|stubble"], kit: ["nopack"], kitOpt: ["stripe", "satchel", "stripe"] } },
-    { name: "Heavy", o: { uniform: 0x3a3a44, pants: 0x25252d, helmet: 0x15151a, vest: 0x55272a, shoulder: 0x7a1e1e, scale: 1.22, vary: true, mask: 0x1b1b1f, patch: 0xc01c28,
+    { name: "Heavy", o: { camo: "woodland", uniform: 0x3a3a44, pants: 0x25252d, helmet: 0x15151a, vest: 0x55272a, shoulder: 0x7a1e1e, scale: 1.22, vary: true, mask: 0x1b1b1f, patch: 0xc01c28,
       heads: ["helmet|visor", "helmet|mask", "helmet|mask|glasses", "helmet|beard"], kit: ["neckguard", "thighplate", "ammobox"], kitOpt: ["bandolier", "grenades", "holster"] } },
-    { name: "RPG", o: { uniform: 0x5a4a3a, pants: 0x3b2f25, helmet: 0x2b2b2b, vest: 0x8a5a1a, shoulder: 0xc77d1a, vary: true, mask: 0x2a2520, scarf: 0xa89a74, cap: 0x4a3f2c,
+    { name: "RPG", o: { camo: "woodland", uniform: 0x5a4a3a, pants: 0x3b2f25, helmet: 0x2b2b2b, vest: 0x8a5a1a, shoulder: 0xc77d1a, vary: true, mask: 0x2a2520, scarf: 0xa89a74, cap: 0x4a3f2c,
       heads: ["helmet|mask|glasses", "beanie|beard", "shemagh|mask", "helmet|stubble"], kit: ["rockets", "grenades"], kitOpt: ["holster", "antenna", "canteen"] } },
-    { name: "Sniper", o: { uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, scarf: 0x8c8466, mask: 0x242424, heads: ["shemagh|mask", "helmet|mask", "shemagh|mask|glasses"], kit: ["canteen", "grenades"], kitOpt: ["antenna"] } }
+    { name: "Sniper", o: { camo: "woodland", uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, scarf: 0x8c8466, mask: 0x242424, heads: ["shemagh|mask", "helmet|mask", "shemagh|mask|glasses"], kit: ["canteen", "grenades"], kitOpt: ["antenna"] } }
   ];
   const ANIMS = ["idle", "walk", "jog", "sprint", "aim", "aim-walk", "crouch-aim", "fire", "reload", "hit", "death"];
   const WEAPONS = ["rifle", "pistol", "shovel", "javelin"];
-  const CAMS = { faces: [0, 0.05, -1], "3/4": [-3.0, 1.2, -4.8], front: [0, 1.1, -6.2], side: [6.4, 1.0, 0.1], back: [0.5, 1.2, 6.0], close: [-1.0, 1.0, -2.6] };
+  const CAMS = { faces: [0, 0.05, -1], "3/4": [-3.0, 1.2, -4.8], front: [0, 1.1, -6.2], side: [6.4, 1.0, 0.1], back: [0.5, 1.2, 6.0], close: [-1.0, 1.0, -2.6], head: [0.35, 0.12, 1] };
 
   let anim = Q.get("anim") || "walk", weapon = "rifle", film = Q.has("film"), spin = Q.has("spin"), paused = false, T = 0;
   let camName = Q.get("cam") || "3/4";
@@ -171,6 +171,7 @@
     orbit.yaw = Math.atan2(v.x, v.z); orbit.pitch = Math.asin(v.y);
     if (film) { orbit.yaw = 0; orbit.pitch = 0.05; }
     orbit.ty = camName === "close" ? 1.5 : 0.95;
+    if (camName === "head") { orbit.ty = 1.62; orbit.dist = Math.max(1.2, rigs.length * 0.62 * 0.78 + 0.5); }
     if (camName === "faces") { orbit.ty = 1.62; orbit.dist = Math.max(1.5, rigs.length * 0.62 * 0.78 + 0.6); orbit.yaw = Math.PI; orbit.pitch = 0.02; }
     orbit.tx = 0;
     if (camName === "close") orbit.tx = shown.length > 1 ? -((shown.length - 1) / 2) * 1.55 + 1.55 : 0;

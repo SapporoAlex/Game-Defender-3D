@@ -67,15 +67,17 @@
     return Math.sin(x * 31.7 + Math.sin(y * 23.1) * 2.1) * Math.sin(z * 29.3 + Math.sin(x * 17.7) * 1.9) * 0.55 + Math.sin(y * 41 + x * 13 + z * 19) * Math.sin(z * 11 + y * 7) * 0.45;
   }
   const _c = new Col();
+  let _camoMode = 0, _camoCols = []; // 1 = fine digital pixels, 2 = woodland; applied (in the cloth shader) to parts coloured as the uniform / trousers
   // parts: [{g, c:hex, camo:amount, k:brightness}] -> one BufferGeometry with vertex colours
   function merge(parts) {
     let vc = 0, ic = 0;
     for (const p of parts) { vc += p.g.attributes.position.count; ic += p.g.index ? p.g.index.count : p.g.attributes.position.count; }
-    const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), col = new Float32Array(vc * 3), idx = new Uint32Array(ic);
+    const camoA = new Float32Array(vc), pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), col = new Float32Array(vc * 3), idx = new Uint32Array(ic);
     let vo = 0, io = 0;
     for (const p of parts) {
       const P = p.g.attributes.position, N = p.g.attributes.normal, I = p.g.index || { count: P.count, getX: (i) => i };
       _c.setHex(p.c);
+      const cw = _camoMode && !p.rgb && _camoCols.indexOf(p.c) >= 0 ? _camoMode : 0;
       const k = p.k === undefined ? 1 : p.k, camo = p.camo || 0;
       if (p.rgb) _c.setRGB(_c.r * p.rgb[0], _c.g * p.rgb[1], _c.b * p.rgb[2], THREE.LinearSRGBColorSpace); // per-channel tint (may exceed 1)
       for (let i = 0; i < P.count; i++) {
@@ -84,6 +86,7 @@
         nor.set([N.getX(i), N.getY(i), N.getZ(i)], (vo + i) * 3);
         const s = k * (1 + camo * clamp(mottle(x, y, z) * 1.5, -1, 1));
         col.set([_c.r * s, _c.g * s, _c.b * s], (vo + i) * 3);
+        camoA[vo + i] = cw;
       }
       for (let i = 0; i < I.count; i++) idx[io + i] = I.getX(i) + vo;
       vo += P.count; io += I.count;
@@ -93,6 +96,7 @@
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    g.setAttribute("camo", new THREE.BufferAttribute(camoA, 1));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeBoundingSphere();
     return g;
@@ -105,6 +109,35 @@
     if (!MATS.cloth) {
       MATS.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.02 });
       MATS.cloth.userData.heat = "warm";
+      MATS.cloth.onBeforeCompile = function (sh) {
+        const base = THREE.Material.prototype.onBeforeCompile; if (base) base.call(this, sh);
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float camo; varying float vCamo; varying vec3 vCP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCamo = camo; vCP = transformed;");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+varying float vCamo; varying vec3 vCP;
+float cmh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float cmn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(cmh(i), cmh(i + vec3(1, 0, 0)), f.x), mix(cmh(i + vec3(0, 1, 0)), cmh(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(cmh(i + vec3(0, 0, 1)), cmh(i + vec3(1, 0, 1)), f.x), mix(cmh(i + vec3(0, 1, 1)), cmh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`).replace("#include <color_fragment>", `#include <color_fragment>
+if (vCamo > 0.5) { // camouflage printed on the uniform: 1 = fine digital pixels (friendly), 2 = woodland blotches (enemy)
+  vec3 q = vCP, tone;
+  float lk = clamp(dot(diffuseColor.rgb, vec3(0.333)) / 0.14, 0.55, 1.35); // keep the baked shading / mottle
+  vec3 avg;
+  if (vCamo < 1.5) {
+    float v = cmh(floor(q * 44.0)) * 0.32 + cmh(floor(q * 22.0) + 11.0) * 0.4 + cmn(q * 6.0) * 0.5;
+    tone = v < 0.5 ? vec3(0.022, 0.03, 0.02) : v < 0.68 ? vec3(0.06, 0.09, 0.04) : v < 0.86 ? vec3(0.13, 0.19, 0.08) : vec3(0.33, 0.3, 0.15);
+    avg = vec3(0.11, 0.14, 0.06);
+  } else {
+    float n1 = cmn(q * 8.0 + 3.0), n2 = cmn(q * 15.0 + 9.0), n3 = cmn(q * 5.0 + 1.0);
+    tone = vec3(0.21, 0.23, 0.1);
+    if (n3 > 0.55) tone = vec3(0.26, 0.15, 0.06);
+    if (n1 < 0.38) tone = vec3(0.05, 0.09, 0.04);
+    if (n2 > 0.72) tone = vec3(0.03, 0.03, 0.025);
+    avg = vec3(0.17, 0.16, 0.07);
+  }
+  tone = mix(tone, avg, smoothstep(9.0, 30.0, length(vViewPosition))); // fades to the average colour with distance (no shimmer)
+  diffuseColor.rgb = tone * lk;
+}`);
+      };
       MATS.skin = new THREE.MeshStandardMaterial({ color: SKIN_HEX, vertexColors: true, roughness: 0.62, metalness: 0 });
       MATS.skin.userData.heat = "hot";
       MATS.gear = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
@@ -135,12 +168,13 @@
     return r;
   }
   function geometryFor(o) {
-    const key = JSON.stringify([o.uniform, o.pants, o.helmet, o.vest, o.pack, o.shoulder, o.band, o.mask, o.nvg, o.rifle === false, o.toneI, o.head, o.kit.join(), o.eye, o.cap, o.scarf, o.patch]);
+    const key = JSON.stringify([o.uniform, o.pants, o.helmet, o.vest, o.pack, o.shoulder, o.band, o.mask, o.nvg, o.rifle === false, o.toneI, o.head, o.kit.join(), o.eye, o.cap, o.scarf, o.patch, o.camo]);
     if (GEO.has(key)) return GEO.get(key);
     const U = o.uniform, P = o.pants, H = o.helmet, V = o.vest || null, BOOT = 0x1d1a17, GLOVE = 0x24211e;
     const kit = new Set(o.kit), tok = new Set(o.head.split("|"));
     const tone = TONES[o.toneI] || TONES[0];
     const G = {};
+    _camoMode = o.camo === "pixel" ? 1 : o.camo === "woodland" ? 2 : 0; _camoCols = [o.uniform, o.pants];
 
     // pelvis + belt + belt kit
     const hips = [
@@ -301,7 +335,7 @@
       hg.push({ g: ell(0.02, 0.0065, 0.009, 0, -0.063, -0.1), c: 0x9a5a50, k: 0.9 });
       hg.push({ g: ell(0.017, 0.0075, 0.009, 0, -0.073, -0.097), c: 0x93544b, k: 0.9 });
       if (tok.has("beard")) {
-        hg.push({ g: ell(0.076, 0.058, 0.08, 0, -0.082, -0.028), c: 0x2a2018, camo: 0.2 });
+        hg.push({ g: ell(0.074, 0.056, 0.058, 0, -0.082, -0.05), c: 0x2a2018, camo: 0.2 });
         hg.push({ g: ell(0.032, 0.012, 0.014, 0, -0.054, -0.098), c: 0x2a2018 });           // moustache
         hg.push({ g: ell(0.01, 0.045, 0.06, -0.082, -0.04, -0.02), c: 0x2a2018 });          // sideburns
         hg.push({ g: ell(0.01, 0.045, 0.06, 0.082, -0.04, -0.02), c: 0x2a2018 });
@@ -311,11 +345,16 @@
       if (wear !== "shemagh") hg.push({ g: ell(0.09, 0.028, 0.094, 0, -0.012, -0.016), c: maskC, k: 0.9 });
       hg.push({ g: rbox(0.03, 0.036, 0.02, 0.009, 0, -0.025, -0.115, [0.2, 0, 0]), c: maskC, k: 0.95 }); // nose ridge under the cloth
     }
+    // the cap / helmet only covers the crown, so the back and sides of the skull get short-cropped hair (or the balaclava)
+    // instead of bare skin showing under it
+    if (wear === "helmet" || wear === "beanie" || wear === "cap")
+      hg.push({ g: ell(0.093, 0.078, 0.07, 0, -0.016, 0.045), c: masked ? maskC : 0x1b1511, camo: masked ? 0 : 0.1 });
     if (wear === "helmet") {
       hg.push({ g: xf(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), 0, 0.03, 0.012, -0.16, 0, 0, 0.123, 0.118, 0.142), c: H, camo: 0.2 });
       hg.push({ g: rbox(0.2, 0.022, 0.07, 0.01, 0, 0.012, -0.108), c: H, k: 0.85 });
       for (const sx of [-1, 1]) hg.push({ g: rbox(0.02, 0.07, 0.15, 0.008, sx * 0.118, -0.005, 0.02), c: H, k: 0.8 });
-      hg.push({ g: ell(0.08, 0.03, 0.04, 0, 0.0, 0.135), c: 0x1b1b1b });
+      hg.push({ g: rbox(0.2, 0.024, 0.05, 0.01, 0, 0.014, 0.098, [-0.12, 0, 0]), c: H, k: 0.85 });                      // rear rim, mirrors the front brim
+      hg.push({ g: rbox(0.07, 0.03, 0.02, 0.008, 0, 0.004, 0.128), c: 0x1a1a1a, k: 1 });                              // neat rear retention pad
       if (o.nvg) hg.push({ g: rbox(0.055, 0.045, 0.05, 0.015, 0, 0.082, -0.135), c: 0x1a1a1a });
       else hg.push({ g: rbox(0.05, 0.03, 0.03, 0.01, 0, 0.088, -0.138), c: H, k: 0.7 });  // shroud with nothing on it
       for (const sx of [-1, 1]) hg.push({ g: rbox(0.012, 0.075, 0.012, 0.005, sx * 0.076, -0.07, -0.02, [0, 0, 0.35 * sx]), c: 0x1a1a1a }); // chin strap
@@ -372,6 +411,7 @@
       { g: rbox(0.03, 0.03, 0.11, 0.01, 0, 0, 0.0), c: 0x2a2018 },
       { g: rbox(0.012, 0.04, 0.26, 0.004, 0, 0, -0.17), c: 0xc4c8cc }
     ]) : null;
+    _camoMode = 0;
     GEO.set(key, G);
     return G;
   }
@@ -816,6 +856,7 @@
     root.scale.setScalar(0.5);
     const hold = new THREE.Group(); // sway / bob / recoil / swap offsets
     root.add(hold);
+    _camoMode = look.camo === "pixel" ? 1 : look.camo === "woodland" ? 2 : 0; _camoCols = [U];
     const handGeo = merge([
       { g: rbox(0.066, 0.054, 0.1, 0.024, 0, 0, 0), c: GLOVE },
       { g: ell(0.021, 0.023, 0.052, 0.038, 0.0, -0.012), c: GLOVE, k: 1.1 },

@@ -88,7 +88,9 @@
         { rifle: 12, runner: 6, heavy: 1, rpg: 3, sniper: 2, tankE: 2 },
         { rifle: 14, runner: 8, heavy: 2, rpg: 4, sniper: 2, tankE: 3 },
         { rifle: 14, runner: 8, heavy: 3, rpg: 5, sniper: 3, tankE: 4 },
-        { rifle: 16, runner: 10, heavy: 4, rpg: 6, sniper: 3, tankE: 5 }
+        { rifle: 16, runner: 10, heavy: 4, rpg: 6, sniper: 3, tankE: 5 },
+        { rifle: 18, runner: 10, heavy: 5, rpg: 7, sniper: 4, tankE: 5 },
+        { rifle: 20, runner: 12, heavy: 6, rpg: 8, sniper: 5, tankE: 6 }
       ],
       boss: { hedgehog: 1, tankE: 2, rifle: 10, heavy: 3, rpg: 4, sniper: 2 }
     }
@@ -122,7 +124,8 @@
   };
 
   const ENEMY_MULT = 2; // enemy count multiplier (difficulty)
-  const PREP = params_fast() ? 3 : 20; // seconds between waves
+  const PREP = params_fast() ? 3 : 40; // seconds between waves
+  const PREP_FIRST = params_fast() ? 3 : 20; // prep time before the very first wave
   function params_fast() {
     return new URLSearchParams(location.search).has("fast");
   }
@@ -176,7 +179,10 @@
     } catch (e) {}
   }
   const SET_KEY = "defender-hold-the-line.settings";
+  const GFX_DEF = { ao: true, shadows: 2, clouds: true, detail: true, res: 1, veg: 1 };
   const SETTINGS = Object.assign({ sens: 1, padSens: 1, invertY: false }, readJson(SET_KEY) || {});
+  SETTINGS.gfx = Object.assign({}, GFX_DEF, SETTINGS.gfx || {});
+  const gfx = SETTINGS.gfx;
   const saveSettings = () => writeJson(SET_KEY, SETTINGS);
   let STATS = Object.assign(newStats(), readJson(STAT_KEY) || {});
   STATS.weapon = Object.assign({}, STATS.weapon);
@@ -192,13 +198,94 @@
   // ---------------------------------------------------------------- renderer
   const canvas = $("view");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2) * gfx.res;
+  renderer.setPixelRatio(pixelRatio());
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
 
+  // ground-hugging fog: the normal linear fog stays, and mist is added that is thicker low down and with distance
+  // (valleys, the stream, hollows hold haze). Its strength follows the theme's fog distance, so no per-level setup.
+  {
+    const C = THREE.ShaderChunk;
+    C.fog_pars_vertex = C.fog_pars_vertex.replace("varying float vFogDepth;", "varying float vFogDepth; varying float vFogWY;");
+    C.fog_vertex = C.fog_vertex.replace("vFogDepth = - mvPosition.z;", "vFogDepth = - mvPosition.z; vFogWY = (transpose(mat3(viewMatrix)) * mvPosition.xyz + cameraPosition).y;");
+    C.fog_pars_fragment = C.fog_pars_fragment.replace("varying float vFogDepth;", "varying float vFogDepth; varying float vFogWY;");
+    C.fog_fragment = C.fog_fragment.replace("gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );", `
+		#ifndef FOG_EXP2
+		float gfK = clamp((230.0 - fogFar) / 230.0, 0.0, 1.0) * 0.65;
+		float gf = (1.0 - exp(-vFogDepth * 0.02)) * exp(-max(vFogWY - 0.6, 0.0) * 0.16) * gfK;
+		fogFactor = clamp(fogFactor + (1.0 - fogFactor) * gf, 0.0, 1.0);
+		#endif
+		gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );`);
+  }
+  // surface detail: every standard material (props, soldiers, vehicles ...) gets blotchy, scuffed roughness that follows the
+  // object, so surfaces stop looking uniformly plastic. DETU turns it on / off live (settings -> Surface detail).
+  const DETU = { value: 1 };
+  // grime and wear: splashed mud near the ground, rain streaks, soot, chipped paint on metal, and scorching around blasts.
+  const GRIMEU = { value: 1 }, DIRTU = { value: new THREE.Color(0.24, 0.18, 0.11) };
+  const BLASTU = { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 0)) };
+  let blastI = 0;
+  // terrain height lookup for the shaders (so 'near the ground' means above the real ground, not y = 0); filled in buildTerrainMesh
+  const TERRU = { value: new THREE.DataTexture(new Float32Array(1), 1, 1, THREE.RedFormat, THREE.FloatType) }, TERRB = { value: new THREE.Vector4(0, 0, 1, 1) };
+  TERRU.value.needsUpdate = true;
+  const addBlastMark = (x, y, z, r) => { BLASTU.value[blastI++ % 12].set(x, y, z, r); };
+  const BLAST_GLSL = `uniform vec4 uBlast[12];
+float scorchAt(vec3 wp, float nz){ float s = 0.0;
+  for (int i = 0; i < 12; i++) { vec4 b = uBlast[i]; if (b.w > 0.0) { float d = length(wp - b.xyz) + (nz - 0.5) * b.w * 0.7; s = max(s, 1.0 - smoothstep(b.w * 0.3, b.w * 1.15, d)); } }
+  return s; }`;
+  THREE.Material.prototype.onBeforeCompile = function (sh) {
+    if (!this.isMeshStandardMaterial || this.transparent || this.roughness < 0.2) return;
+    sh.uniforms.uDet = DETU; sh.uniforms.uGrime = GRIMEU; sh.uniforms.uDirt = DIRTU; sh.uniforms.uBlast = BLASTU; sh.uniforms.uTerr = TERRU; sh.uniforms.uTB = TERRB;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vObjP; varying vec3 vGWP; varying vec3 vGWN;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+vObjP = transformed;
+{ vec4 gp = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  gp = instanceMatrix * gp;
+#endif
+  vGWP = (modelMatrix * gp).xyz; vGWN = mat3(modelMatrix) * objectNormal; }`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vObjP; varying vec3 vGWP; varying vec3 vGWN; uniform float uDet, uGrime; uniform vec3 uDirt; float gChip = 0.0, gScorch = 0.0;
+uniform sampler2D uTerr; uniform vec4 uTB;
+float terrH(vec2 xz){ vec2 f = clamp(xz - uTB.xy, vec2(0.0), uTB.zw - 1.001); ivec2 i = ivec2(f); vec2 t = f - vec2(i);
+  return mix(mix(texelFetch(uTerr, i, 0).r, texelFetch(uTerr, i + ivec2(1, 0), 0).r, t.x), mix(texelFetch(uTerr, i + ivec2(0, 1), 0).r, texelFetch(uTerr, i + ivec2(1, 1), 0).r, t.x), t.y); }
+${BLAST_GLSL}
+float sh3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float sn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(sh3(i), sh3(i + vec3(1, 0, 0)), f.x), mix(sh3(i + vec3(0, 1, 0)), sh3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(sh3(i + vec3(0, 0, 1)), sh3(i + vec3(1, 0, 1)), f.x), mix(sh3(i + vec3(0, 1, 1)), sh3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+{
+  float gk = uDet * uGrime;
+  vec3 wp = vGWP, wn = normalize(vGWN);
+  float vert = 1.0 - abs(wn.y);
+  gScorch = scorchAt(wp, sn3(wp * 2.1)) * uDet;
+#ifndef USE_INSTANCING
+  float nz = sn3(vec3(wp.x * 3.1, wp.y * 5.0, wp.z * 3.1)), nz2 = sn3(wp * 11.0);
+  float hg = wp.y - terrH(wp.xz);
+  float sp = (1.0 - smoothstep(0.0, 1.3, hg + (nz - 0.5) * 0.6)) * (0.4 + 0.6 * vert); // splashed mud, ragged top edge
+  diffuseColor.rgb = mix(diffuseColor.rgb, uDirt * (0.55 + 0.9 * nz2), sp * 0.85 * gk);
+  float st = smoothstep(0.48, 0.82, sn3(vec3(wp.x * 5.0 + wp.z * 5.0, wp.y * 0.26, wp.x * 0.6 - wp.z * 0.6))); // rain streaks run down walls
+  diffuseColor.rgb *= 1.0 - st * vert * 0.55 * gk * (1.0 - metalness * 0.6);
+  float sb = smoothstep(0.56, 0.82, sn3(wp * 0.65 + 3.0)) * vert; // soot blotches
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.32, 0.3, 0.28), sb * 0.65 * gk);
+  float ch = smoothstep(0.7, 0.76, sn3(vObjP * 11.0)) * smoothstep(0.3, 0.6, sn3(vObjP * 1.9)) * smoothstep(0.25, 0.55, metalness); // chipped paint on metal
+  gChip = ch * gk;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.49, 0.47), gChip * 0.85);
+#endif
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.03, 0.026), gScorch * 0.85);
+}`)
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+{
+  float bl = sn3(vObjP * 2.3), gr = sn3(vObjP * 13.0), wr = smoothstep(0.6, 0.85, sn3(vObjP * 1.3 + 7.0));
+  float m = 0.55 + metalness; // metal shows scuffs and burnished patches more
+  roughnessFactor = clamp(roughnessFactor + uDet * (((bl - 0.5) * 0.42 + (gr - 0.5) * 0.22) * m - wr * 0.2 * m), 0.1, 1.0);
+  roughnessFactor = mix(mix(roughnessFactor, 0.35, gChip), 0.95, gScorch);
+}`);
+  };
   const scene = new THREE.Scene();
   const FOG_COLOR = 0xc9dcec;
   scene.fog = new THREE.Fog(FOG_COLOR, 90, 340);
@@ -211,24 +298,74 @@
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 260 });
-  sun.shadow.bias = -0.0005;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.04;
+  Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 300 }); // near cascade: crisp
   scene.add(sun, sun.target);
+  // far cascade: a second light with a wide, coarser shadow box. Sunlight is split between the two, so close up both shadow
+  // (full dark, sharp) and beyond the near box only the far one does (a softer, lighter shadow that fades the shadow range out).
+  const sunFar = new THREE.DirectionalLight(0xfff0d0, 0);
+  sunFar.castShadow = true;
+  sunFar.shadow.mapSize.set(2048, 2048);
+  Object.assign(sunFar.shadow.camera, { left: -190, right: 190, top: 190, bottom: -190, near: 10, far: 520 });
+  sunFar.shadow.bias = -0.0009;
+  sunFar.shadow.normalBias = 0.12;
+  scene.add(sunFar, sunFar.target);
+  const _sd = new THREE.Vector3();
+  function sunDirVec() { // unit vector from the ground toward the sun; elevation / azimuth come from the theme
+    const el = ((TH.sunEl === undefined ? 62 : TH.sunEl) * Math.PI) / 180, az = TH.sunAz === undefined ? -0.98 : TH.sunAz;
+    return _sd.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+  }
+  function placeSun() {
+    const d = sunDirVec();
+    for (const L of [sun, sunFar]) {
+      L.position.set(player.x + d.x * 130, d.y * 130, player.z + d.z * 130);
+      L.target.position.set(player.x, 0, player.z);
+    }
+  }
+  function setSun(hex, k) {
+    sun.color.setHex(hex); sunFar.color.setHex(hex);
+    sun.intensity = k * 0.64; sunFar.intensity = k * 0.36;
+  }
 
-  // sky dome with a vertical gradient (re-painted per theme)
-  const skyGeo = new THREE.SphereGeometry(1200, 24, 16);
-  skyGeo.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(skyGeo.attributes.position.count * 3), 3));
-  const skyMesh = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  // sky dome: vertical gradient, horizon haze, sun glow and a drifting cloud deck (all driven by the theme)
+  const skyGeo = new THREE.SphereGeometry(1200, 32, 20);
+  const SKYU = {
+    uTop: { value: new THREE.Color(0x3f78c4) }, uHor: { value: new THREE.Color(0xc9dcec) }, uSun: { value: new THREE.Vector3(0, 1, 0) },
+    uSunCol: { value: new THREE.Color(0xfff0d0) }, uGlow: { value: 1 }, uCloud: { value: 0.4 }, uCloudCol: { value: new THREE.Color(0xffffff) }, uTime: { value: 0 }
+  };
+  const skyMesh = new THREE.Mesh(skyGeo, new THREE.ShaderMaterial({
+    uniforms: SKYU, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `varying vec3 vDir; uniform vec3 uTop, uHor, uSun, uSunCol, uCloudCol; uniform float uGlow, uCloud, uTime;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.07 + 11.3; a *= 0.5; } return s; }
+void main(){
+  vec3 d = normalize(vDir);
+  float h = clamp(d.y, 0.0, 1.0);
+  vec3 col = mix(uHor, uTop, pow(h, 0.5));
+  float sd = max(dot(d, uSun), 0.0);
+  col += uSunCol * (pow(sd, 90.0) * 1.2 + pow(sd, 7.0) * 0.28) * uGlow;
+  // cloud deck projected on a plane: fine detail near the zenith, compressed toward the horizon
+  vec2 cp = d.xz / (d.y + 0.16) * 0.55 + vec2(uTime * 0.006, uTime * 0.002);
+  float n = fbm(cp) * 0.7 + fbm(cp * 2.6 + 3.0) * 0.3;
+  float cov = smoothstep(1.0 - uCloud, 1.0 - uCloud + 0.28, n) * smoothstep(0.0, 0.2, d.y);
+  float lit = clamp(0.62 + (n - 0.5) * 1.0 + pow(sd, 3.0) * 0.4, 0.35, 1.15); // brighter tops, darker bellies
+  vec3 cc = uCloudCol * lit * mix(vec3(1.0), uHor * 1.25, 0.25);
+  col = mix(col, cc, cov * (0.55 + 0.4 * uCloud));
+  col = mix(col, uHor, pow(1.0 - h, 5.0) * 0.55); // haze band at the horizon
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`
+  }));
   skyMesh.name = "sky";
+  skyMesh.onBeforeRender = () => { SKYU.uTime.value = performance.now() / 1000; };
   scene.add(skyMesh);
   function paintSky(topHex, horHex) {
-    const top = new THREE.Color(topHex), hor = new THREE.Color(horHex);
-    const pos = skyGeo.attributes.position, col = skyGeo.attributes.color;
-    for (let i = 0; i < pos.count; i++) {
-      const t = clamp(pos.getY(i) / 700, 0, 1);
-      const c = hor.clone().lerp(top, Math.pow(t, 0.7));
-      col.setXYZ(i, c.r, c.g, c.b);
-    }
-    col.needsUpdate = true;
+    SKYU.uTop.value.set(topHex);
+    SKYU.uHor.value.set(horHex);
   }
 
   // rain (line segments recycled around the camera)
@@ -289,6 +426,12 @@
     fog: 0xa9b0b5, fogN: 28, fogF: 150, skyTop: 0x717a82, hemiSky: 0xb9c1c8, hemiGround: 0x4a5a38, hemiI: 1.3, sunC: 0xe4e8ee, sunI: 0.95, exposure: 1.08,
     base: "#4f7a37", flowers: false, trees: 720, road: true, leaf1: 0x2b552a, leaf2: 0x34632f, hill1: 0x56704a, hill2: 0x4a6540
   });
+  // sun elevation / azimuth, cloud cover and glow per level
+  Object.assign(THEMES.field, { rough: 0.92, wet: 0.15, sunEl: 34, sunAz: -0.9, cloud: 0.5, glow: 1.0, cloudCol: 0xffffff, ibl: 0.7 });
+  Object.assign(THEMES.mud, { rough: 0.7, wet: 0.7, sunEl: 58, sunAz: -0.9, cloud: 1.0, glow: 0.0, cloudCol: 0x9aa3a8, ibl: 0.7 });
+  Object.assign(THEMES.night, { rough: 0.9, wet: 0.2, sunEl: 48, sunAz: -0.9, cloud: 0.0, glow: 0.0, cloudCol: 0x202a3a, ibl: 0 });
+  Object.assign(THEMES.snow, { rough: 0.6, wet: 0.0, sunEl: 24, sunAz: -0.9, cloud: 0.85, glow: 0.35, cloudCol: 0xe6edf4, ibl: 0.7 });
+  Object.assign(THEMES.road, { rough: 0.9, wet: 0.35, sunEl: 56, sunAz: -0.9, cloud: 1.0, glow: 0.0, cloudCol: 0xaeb5bb, ibl: 0.7 });
   let TH = THEMES.field;
   // night sky: stars + moon, and a pool of point lights so gunfire visibly lights the ground
   let nvOn = false; // night-vision goggles
@@ -317,16 +460,24 @@
 
   function applyTheme(th) {
     TH = th;
+    GRIMEU.value = th.mud ? 1.5 : th.snow ? 0.8 : 1;
+    DIRTU.value.setRGB(...(th.mud ? [0.2, 0.13, 0.08] : th.snow ? [0.3, 0.28, 0.25] : [0.24, 0.18, 0.11]));
     const nv = nvOn && th.night, heat = heatOn && th.night;
     scene.fog.color.setHex(heat ? 0x0b0b0b : nv ? 0x071a0a : th.fog);
-    scene.fog.near = heat ? 25 : nv ? 12 : th.fogN;
-    scene.fog.far = heat ? 210 : nv ? 165 : th.fogF;
+    const FOGK = th.night ? 1 : 1.28; // daytime levels: slightly clearer air (night keeps its close, dark fog)
+    scene.fog.near = heat ? 25 : nv ? 12 : th.fogN * FOGK;
+    scene.fog.far = heat ? 210 : nv ? 165 : th.fogF * FOGK;
     paintSky(heat ? 0x060606 : nv ? 0x0b2a10 : th.skyTop, heat ? 0x0e0e0e : nv ? 0x0d3314 : th.fog);
     hemi.color.setHex(nv ? 0xffffff : th.hemiSky);
     hemi.groundColor.setHex(nv ? 0x9a9a9a : th.hemiGround);
-    hemi.intensity = nv ? 2.3 : th.hemiI;
-    sun.color.setHex(th.sunC);
-    sun.intensity = nv ? 0.5 : th.sunI;
+    hemi.intensity = nv ? 2.3 : th.hemiI * (1 - 0.4 * (th.ibl || 0)); // the sky environment now supplies part of the ambient light
+    scene.environment = th.ibl && !nv && !heat ? skyEnv() : null;
+    SKYU.uSun.value.copy(sunDirVec());
+    SKYU.uSunCol.value.set(th.sunC);
+    SKYU.uGlow.value = nv || heat ? 0 : th.glow || 0;
+    SKYU.uCloud.value = nv || heat || !gfx.clouds ? 0 : th.cloud || 0;
+    SKYU.uCloudCol.value.set(th.cloudCol || 0xffffff);
+    setSun(th.sunC, nv ? 0.5 : th.sunI);
     renderer.toneMappingExposure = nv ? 1.35 : th.exposure;
     rain.visible = !!th.rain;
     snow.visible = !!th.snow;
@@ -458,6 +609,7 @@
   let _seed = 1337;
   const srnd = () => ((_seed = (_seed * 16807) % 2147483647) / 2147483647);
   const texCache = new Map();
+  const derivedCache = new Map();
   const shade = (hex, f) => {
     const r = Math.min(255, ((hex >> 16) & 255) * f), g = Math.min(255, ((hex >> 8) & 255) * f), b = Math.min(255, (hex & 255) * f);
     return `rgb(${r | 0},${g | 0},${b | 0})`;
@@ -578,6 +730,42 @@
     t.anisotropy = 4;
     return t;
   }
+  // roughness + bump maps derived from an albedo texture: darker = rougher / lower (mortar, grain, seams), per-kind base
+  const ROUGH_BASE = { brick: 0.86, grit: 0.9, sand: 0.98, wood: 0.78, fabric: 0.96, camo: 0.95, pixel: 0.95, metal: 0.6 };
+  function deriveMaps(tex, kind) {
+    const src = tex.image;
+    if (!src || !src.getContext) return null;
+    const w = src.width, h = src.height, d = src.getContext("2d").getImageData(0, 0, w, h).data;
+    const rc = document.createElement("canvas"), bc = document.createElement("canvas");
+    rc.width = bc.width = w; rc.height = bc.height = h;
+    const rx = rc.getContext("2d"), bx = bc.getContext("2d"), ri = rx.createImageData(w, h), bi = bx.createImageData(w, h);
+    const base = ROUGH_BASE[kind] === undefined ? 0.88 : ROUGH_BASE[kind];
+    const lum = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const l = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+      lum[i] = l;
+      const r = clamp(base + (0.5 - l) * 0.5, 0.25, 1) * 255;
+      ri.data[i * 4] = ri.data[i * 4 + 1] = ri.data[i * 4 + 2] = r; ri.data[i * 4 + 3] = 255;
+    }
+    // height = soft blur (broad relief: bricks, planks, plates) + a little raw grain; then a wrapped Sobel gives a tangent-space normal map
+    const ht = new Float32Array(w * h), at = (x, y) => lum[((y + h) % h) * w + ((x + w) % w)];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let a = 0; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) a += at(x + k, y + j);
+      ht[y * w + x] = a / 9 * 0.7 + lum[y * w + x] * 0.3;
+    }
+    const hat = (x, y) => ht[((y + h) % h) * w + ((x + w) % w)];
+    const NS = { brick: 3.2, grit: 2.6, sand: 1.6, wood: 2.4, fabric: 1.7, camo: 1.1, metal: 1.8 }[kind] || 2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (hat(x + 1, y - 1) + 2 * hat(x + 1, y) + hat(x + 1, y + 1)) - (hat(x - 1, y - 1) + 2 * hat(x - 1, y) + hat(x - 1, y + 1));
+      const dy = (hat(x - 1, y + 1) + 2 * hat(x, y + 1) + hat(x + 1, y + 1)) - (hat(x - 1, y - 1) + 2 * hat(x, y - 1) + hat(x + 1, y - 1));
+      let nx = -dx * NS, ny = dy * NS, nz = 1; const il = 1 / Math.hypot(nx, ny, nz);
+      const o = (y * w + x) * 4;
+      bi.data[o] = (nx * il * 0.5 + 0.5) * 255; bi.data[o + 1] = (ny * il * 0.5 + 0.5) * 255; bi.data[o + 2] = (nz * il * 0.5 + 0.5) * 255; bi.data[o + 3] = 255;
+    }
+    rx.putImageData(ri, 0, 0); bx.putImageData(bi, 0, 0);
+    const mk = (c) => { const t = new THREE.CanvasTexture(c); t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.repeat.copy(tex.repeat); return t; };
+    return { rough: mk(rc), normal: mk(bc) };
+  }
   function mat(color, o) {
     const k = color + (o ? JSON.stringify(o) : "");
     if (!matCache.has(k)) {
@@ -590,8 +778,16 @@
         delete opts.tex;
         opts.map = map;
         opts.color = 0xffffff;
+        if (o.tex !== "pixel") {
+          const dm = (derivedCache.has(tk) ? derivedCache : derivedCache.set(tk, deriveMaps(map, o.tex))).get(tk);
+          if (dm) { opts.roughnessMap = dm.rough; opts.normalMap = dm.normal; opts.normalScale = new THREE.Vector2(1, 1); opts.userData = { det: dm }; }
+        }
       }
-      matCache.set(k, new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0.05, flatShading: true }, opts)));
+      const ud = opts && opts.userData; if (ud) { opts = Object.assign({}, opts); delete opts.userData; }
+      const nm = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0.05, flatShading: true }, opts));
+      if (ud) nm.userData.det = ud.det;
+      if (!gfx.detail && nm.userData.det) { nm.roughnessMap = null; nm.normalMap = null; }
+      matCache.set(k, nm);
     }
     return matCache.get(k);
   }
@@ -735,23 +931,48 @@
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uRock = { value: rockAmt };
       sh.uniforms.uGrass = { value: grass ? 1 : 0 };
+      sh.uniforms.uDet = DETU;
+      sh.uniforms.uRough = { value: TH.rough === undefined ? 0.92 : TH.rough };
+      sh.uniforms.uBlast = BLASTU;
+      sh.uniforms.uWet = { value: TH.wet || 0 };
+      sh.uniforms.uLow = { value: TH.snow ? 0 : 1 };
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vWP; varying vec3 vWN; attribute float dig; varying float vDig;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal); vDig = dig;");
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", `#include <common>
-varying vec3 vWP; varying vec3 vWN; varying float vDig; uniform float uRock; uniform float uGrass;
+varying vec3 vWP; varying vec3 vWN; varying float vDig; uniform float uRock; uniform float uGrass; uniform float uDet, uRough, uWet, uLow;
+${BLAST_GLSL}
 float gh21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float gvn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh21(i), gh21(i + vec2(1.0, 0.0)), f.x), mix(gh21(i + vec2(0.0, 1.0)), gh21(i + vec2(1.0, 1.0)), f.x), f.y); }
 float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * gvn(p); p *= 2.03; a *= 0.5; } return s; }`)
-        .replace("#include <map_fragment>", `#include <map_fragment>
+        .replace("#include <map_fragment>", `
+#ifdef USE_MAP
+{ // anti-tiling: two differently scaled / rotated samples of the ground texture, blended by a big world-space noise
+  vec2 mu = vMapUv, mu2 = vec2(mu.x * 0.76 - mu.y * 0.44, mu.y * 0.76 + mu.x * 0.44) * 1.07 + vec2(0.37, 0.61);
+  float bl = smoothstep(0.25, 0.75, gfbm(vWP.xz * 0.024 + 11.0));
+  vec4 s1 = texture2D(map, mu), s2 = texture2D(map, mu2);
+  diffuseColor *= mix(s1, s2, bl * 0.65);
+  // close-range micro grain (centimetre scale) so the texture never magnifies into soft blocks; fades out before it could shimmer
+  float nk = (1.0 - smoothstep(3.0, 26.0, length(vViewPosition))) * uDet;
+  if (nk > 0.003) {
+    float mg = gvn(vWP.xz * 53.0) * 0.5 + gvn(vWP.xz * 137.0) * 0.32 + gvn(vWP.xz * 311.0) * 0.18;
+    float ms = uGrass > 0.5 ? gvn(vec2(vWP.x * 120.0, vWP.z * 28.0)) : gvn(vWP.xz * 79.0);
+    diffuseColor.rgb *= 1.0 + ((mg - 0.5) * 0.7 + (ms - 0.5) * 0.45) * nk;
+  }
+}
+#endif
 {
   float n1 = gfbm(vWP.xz * 0.045), n2 = gfbm(vWP.xz * 0.33 + 7.0), n3 = gvn(vWP.xz * 2.3);
   diffuseColor.rgb *= (0.7 + 0.62 * n1) * (0.86 + 0.28 * n2) * (0.92 + 0.16 * n3);
   float sl = 1.0 - clamp(vWN.y, 0.0, 1.0);
   float rk = smoothstep(0.2, 0.42, sl + (n2 - 0.5) * 0.14) * uRock;
   vec3 rock = vec3(0.40, 0.37, 0.33) * (0.65 + 0.7 * n2);
+  float stra = gvn(vec2(vWP.x * 0.5 + vWP.z * 0.4, vWP.y * 9.0)); // faint strata on steep faces
+  rock *= 0.82 + 0.36 * stra;
   diffuseColor.rgb = mix(diffuseColor.rgb, rock, rk);
+  float low = (1.0 - smoothstep(-0.9, 0.35, vWP.y)) * uLow; // hollows and stream banks hold moisture: darker, browner
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.6, 0.5, 0.4) + vec3(0.02, 0.012, 0.0), low * (0.45 + 0.4 * n2));
   if (uGrass > 0.5) { // grassland: blade streaks, clumps, dry patches and bare earth flecks
     float blades = gvn(vec2(vWP.x * 14.0, vWP.z * 3.0)) * 0.6 + gvn(vec2(vWP.x * 3.5 + 9.0, vWP.z * 15.0)) * 0.4;
     float fine = gvn(vWP.xz * 9.0 + 3.0), clump = gfbm(vWP.xz * 0.9 + 21.0), dry = smoothstep(0.55, 0.8, gfbm(vWP.xz * 0.07 + 40.0));
@@ -770,6 +991,34 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     vec3 dirt = vec3(0.30, 0.21, 0.13) * (0.62 + 0.75 * gvn(vWP.xz * 7.0)) * (0.8 + 0.4 * gvn(vWP.xz * 23.0));
     diffuseColor.rgb = mix(diffuseColor.rgb, dirt, dm);
   }
+  float scg = scorchAt(vWP, gvn(vWP.xz * 1.3) * 0.6 + gvn(vWP.xz * 4.1) * 0.4) * uDet; // blast scorching
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.043, 0.036) * (0.7 + 0.6 * gvn(vWP.xz * 9.0)), scg * 0.88);
+}`)
+        .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+{ // world-space micro relief (pebbles, clods, ridged rock) perturbs the normal; fades out with distance so it never shimmers
+  float fadeN = (1.0 - smoothstep(22.0, 85.0, length(vViewPosition))) * uDet;
+  if (fadeN > 0.002) {
+    vec2 p = vWP.xz;
+    float slN = 1.0 - clamp(vWN.y, 0.0, 1.0), rkN = smoothstep(0.2, 0.42, slN) * uRock;
+    float cl = gvn(p * 5.0) * 0.5 + gvn(p * 13.0) * 0.32 + gvn(p * 33.0) * 0.18;
+    float rg = 1.0 - abs(2.0 * gvn(p * 1.7 + vWP.y) - 1.0);
+    float hN = cl * (uGrass > 0.5 ? 0.45 : 0.8) + rg * rg * 1.1 * rkN + clamp(vDig, 0.0, 1.0) * gvn(p * 9.0) * 0.5;
+    hN += gvn(p * 97.0) * 0.18 * (1.0 - smoothstep(2.0, 14.0, length(vViewPosition)));
+    hN *= 0.11 * fadeN;
+    vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition), R1 = cross(sY, normal), R2 = cross(normal, sX);
+    float fD = dot(sX, R1);
+    vec3 gr = sign(fD) * (dFdx(hN) * R1 + dFdy(hN) * R2);
+    normal = normalize(abs(fD) * normal - gr);
+  }
+}`)
+        .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+{ // roughness varies across the ground: damp patches and trench floors are darker and glossier, rock stays dry
+  float rw = gfbm(vWP.xz * 0.11 + 3.0), rg = gvn(vWP.xz * 5.5);
+  float damp = smoothstep(0.52, 0.74, rw) * uWet + clamp(vDig, 0.0, 1.0) * 0.35 * uWet;
+  float sl2 = 1.0 - clamp(vWN.y, 0.0, 1.0);
+  float rr = uRough + (rg - 0.5) * 0.2 - damp * 0.42 + smoothstep(0.2, 0.42, sl2) * 0.12;
+  roughnessFactor = mix(roughnessFactor, clamp(rr, 0.18, 1.0), uDet);
+  diffuseColor.rgb *= 1.0 - damp * 0.22 * uDet;
 }`);
     };
     return m;
@@ -918,6 +1167,17 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 4;
+    return t;
+  }
+  function asphaltRough() {
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 256;
+    const x = c.getContext("2d");
+    x.fillStyle = "#e0e0e0"; x.fillRect(0, 0, 128, 256); // rough aggregate
+    for (const u of [42, 86]) { const g = x.createLinearGradient(u - 14, 0, u + 14, 0); g.addColorStop(0, "rgba(120,120,120,0)"); g.addColorStop(0.5, "rgba(120,120,120,0.85)"); g.addColorStop(1, "rgba(120,120,120,0)"); x.fillStyle = g; x.fillRect(u - 14, 0, 28, 256); } // polished wheel tracks
+    for (let i = 0; i < 1400; i++) { const v = 150 + Math.random() * 100 | 0; x.fillStyle = `rgba(${v},${v},${v},0.35)`; x.fillRect(Math.random() * 128, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
   function waterTexture() {
@@ -1070,7 +1330,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     // asphalt (two runs: the bridge carries its own deck)
     const BX = BRG.x, BHW = BRG.hw, Z0 = BRG.z0, Z1 = BRG.z1;
     const deckY = BRG.y, onDeck = (x, z) => z > Z0 && z < Z1 && Math.abs(x - BX) < BHW + 1;
-    const aMat = new THREE.MeshStandardMaterial({ map: asphaltTexture(), vertexColors: true, transparent: true, roughness: 0.92, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const aMat = new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughnessMap: asphaltRough(), vertexColors: true, transparent: true, roughness: 0.92, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     // one continuous run: draped on the ground, then laid flat across the deck (narrowed to fit between the parapets)
     const roadPts = ROAD_D.filter((p) => !(Math.abs(p[0] - BX) < 3 && (Math.abs(p[1] - Z0) < 0.6 || Math.abs(p[1] - Z1) < 0.6)));
     for (const zj of [Z0, Z1]) { // exact points at the joints so the ribbon bends right on the deck edge
@@ -1246,6 +1506,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     }
   }
   function buildTerrainMesh() {
+    { const t = new THREE.DataTexture(HM, GW, GH, THREE.RedFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; if (TERRU.value.dispose) TERRU.value.dispose(); TERRU.value = t; TERRB.value.set(GX0, GZ0, GW, GH); }
     const pos = new Float32Array(GW * GH * 3), uv = new Float32Array(GW * GH * 2), col = new Float32Array(GW * GH * 3);
     for (let gz = 0; gz < GH; gz++) {
       for (let gx = 0; gx < GW; gx++) {
@@ -1399,14 +1660,14 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     const spots = [];
     for (let p = 0; p < 54; p++) { // waist-high patches
       const px = rnd(-FIELD_X + 4, FIELD_X - 4), pz = rnd(-230, -8), pr = rnd(4, 11);
-      const n = Math.round(pr * pr * 2.0);
+      const n = Math.round(pr * pr * 2.0 * gfx.veg);
       for (let i = 0; i < n; i++) {
         const a = rnd(0, 6.28), d = pr * Math.sqrt(Math.random());
         const x = px + Math.cos(a) * d * 1.3, z = pz + Math.sin(a) * d;
         if (!blocked(x, z)) spots.push([x, z, 1]);
       }
     }
-    for (let i = 0; i < (TH.mud ? 5000 : 11000); i++) { // short tufts scattered over the whole field
+    for (let i = 0; i < (TH.mud ? 5000 : 11000) * gfx.veg; i++) { // short tufts scattered over the whole field
       const x = rnd(-FIELD_X - 8, FIELD_X + 8), z = rnd(-250, 40);
       if (TH.road && roadBlocked(x, z, 0.5)) continue;
       if (!blocked(x, z) || (z > -4 && Math.abs(z - 10) > 4 && Math.abs(z - 31) > 4 && Math.abs(z - LINE_Z) > 3)) spots.push([x, z, 0.38]);
@@ -1596,11 +1857,13 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   const DEBRIS_MAX = 360;
   let _dgeo = null;
   function resetDestruct() {
+    for (const b of BLASTU.value) b.w = 0;
     for (const o of debris) scene.remove(o.mesh);
     debris.length = 0;
     for (const f of treeFall) scene.remove(f.g);
     treeFall.length = 0;
     treeData.length = 0;
+    clearTurrets();
   }
   function spawnDebris(kind, x, y, z, n, spd, ax = 0, az = 0, sc = 1) {
     if (!window.PropRig) return;
@@ -2133,9 +2396,11 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     const NT = !!window.PropRig;
     let trunk, leaves, leaves2;
     if (NT) {
-      const tg = PropRig.treeGeos(TH.leaf1, TH.leaf2);
+      // temperate broadleaf trees: lighter, fresher leaf colours than the old pine greens; bare in the snow and mud levels
+      const tl1 = new THREE.Color(TH.leaf1).lerp(new THREE.Color(0x5f9a3a), TH.night ? 0.08 : 0.34), tl2 = new THREE.Color(TH.leaf2).lerp(new THREE.Color(0xa6b845), TH.night ? 0.05 : 0.3);
+      const tg = PropRig.treeGeos(tl1.getHex(), tl2.getHex(), !!(TH.snow || TH.mud));
       trunk = new THREE.InstancedMesh(tg.trunk, PropRig.mat, treeCount);
-      leaves = new THREE.InstancedMesh(tg.foliage, new THREE.MeshStandardMaterial({ color: TH.leaf1, vertexColors: true, roughness: 1 }), treeCount);
+      leaves = new THREE.InstancedMesh(tg.foliage, new THREE.MeshStandardMaterial({ color: tl1.getHex(), vertexColors: true, roughness: 0.95 }), treeCount);
       leaves2 = new THREE.Object3D();
     } else {
       trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.4, 3, 6), mat(0x5a3d22, { tex: "wood" }), treeCount);
@@ -2349,7 +2614,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     return { root, body, legL, legR, armL, armR, muzzle, marker, rifle: rifleG, pistol: pistolG, shovel: shovelG, javelin: javG };
   }
 
-  const FRIEND_LOOK = { uniform: 0x4d6b3a, pants: 0x46603a, helmet: 0x3a4d2a, vest: 0x2e3f22, band: 0x2f7be0, marker: 0x4aa8ff, nvg: true, pixel: true, vary: true, heads: ["helmet", "helmet|stubble", "helmet|beard", "helmet"], kit: ["antenna"], kitOpt: ["canteen", "holster"] };
+  const FRIEND_LOOK = { uniform: 0x4d6b3a, pants: 0x46603a, helmet: 0x3a4d2a, vest: 0x2e3f22, band: 0x2f7be0, marker: 0x4aa8ff, nvg: true, pixel: true, camo: "pixel", vary: true, heads: ["helmet", "helmet|stubble", "helmet|beard", "helmet"], kit: ["antenna"], kitOpt: ["canteen", "holster"] };
   // first-person weapon + hands, parented to the camera (shown only in first-person view, not while scoped)
   let viewModel = null;
   function ensureViewModel() {
@@ -2376,17 +2641,17 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       javAmmo: player.wp.javelin.ammo
     });
   }
-  const PLAYER_LOOK = { uniform: 0x56753f, pants: 0x4a6640, helmet: 0x2f3f22, vest: 0x24331a, band: 0xffd500, pack: 0x2c3a20, extras: true, nvg: true, pixel: true, head: "helmet|stubble", kit: ["antenna", "holster", "canteen"] };
+  const PLAYER_LOOK = { uniform: 0x56753f, pants: 0x4a6640, helmet: 0x2f3f22, vest: 0x24331a, band: 0xffd500, pack: 0x2c3a20, extras: true, nvg: true, pixel: true, camo: "pixel", head: "helmet|stubble", kit: ["antenna", "holster", "canteen"] };
   const ENEMY_LOOK = {
-    sniper: { uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, scarf: 0x8c8466, mask: 0x242424, heads: ["shemagh|mask", "helmet|mask", "shemagh|mask|glasses"], kit: ["canteen", "grenades"], kitOpt: ["antenna"] },
-    rifle: { uniform: 0x6a4a4a, pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, mask: 0x242424, scarf: 0x9c8f6a, cap: 0x2f3a2c, patch: 0xc01c28,
+    sniper: { uniform: 0x6a4a4a, camo: "woodland", pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, scarf: 0x8c8466, mask: 0x242424, heads: ["shemagh|mask", "helmet|mask", "shemagh|mask|glasses"], kit: ["canteen", "grenades"], kitOpt: ["antenna"] },
+    rifle: { uniform: 0x6a4a4a, camo: "woodland", pants: 0x3b2c2c, helmet: 0x232323, vest: 0x3d2323, vary: true, mask: 0x242424, scarf: 0x9c8f6a, cap: 0x2f3a2c, patch: 0xc01c28,
       heads: ["helmet|mask", "helmet|mask", "helmet|beard|glasses", "shemagh|mask|glasses", "beanie|beard", "cap|stubble", "helmet|stubble", "helmet|beard"], kit: ["grenades", "holster"], kitOpt: ["antenna", "canteen", "satchel"] },
-    runner: { uniform: 0x8a8a7a, pants: 0x4a4a42, helmet: 0x6a6a5a, rifle: false, vary: true, cap: 0x3a3a44, patch: 0xc01c28, scarf: 0x7a7258,
+    runner: { uniform: 0x8a8a7a, camo: "woodland", pants: 0x4a4a42, helmet: 0x6a6a5a, rifle: false, vary: true, cap: 0x3a3a44, patch: 0xc01c28, scarf: 0x7a7258,
       heads: ["headband|stubble", "beanie|beard", "cap|stubble", "bare|beard", "hood|mask", "bare|stubble"], kit: ["nopack"], kitOpt: ["stripe", "satchel", "stripe"] },
-    heavy: { uniform: 0x3a3a44, pants: 0x25252d, helmet: 0x15151a, vest: 0x55272a, shoulder: 0x7a1e1e, scale: 1.22, vary: true, mask: 0x1b1b1f, patch: 0xc01c28,
+    heavy: { uniform: 0x3a3a44, camo: "woodland", pants: 0x25252d, helmet: 0x15151a, vest: 0x55272a, shoulder: 0x7a1e1e, scale: 1.22, vary: true, mask: 0x1b1b1f, patch: 0xc01c28,
       heads: ["helmet|visor", "helmet|mask", "helmet|mask|glasses", "helmet|beard"], kit: ["neckguard", "thighplate", "ammobox"], kitOpt: ["bandolier", "grenades", "holster"] },
     commander: { uniform: 0x42242a, pants: 0x25171a, helmet: 0x111111, vest: 0x2a1015, shoulder: 0xc01c28, scale: 1.9, pack: 0x7a1e1e },
-    rpg: { uniform: 0x5a4a3a, pants: 0x3b2f25, helmet: 0x2b2b2b, vest: 0x8a5a1a, shoulder: 0xc77d1a, vary: true, mask: 0x2a2520, scarf: 0xa89a74, cap: 0x4a3f2c,
+    rpg: { uniform: 0x5a4a3a, camo: "woodland", pants: 0x3b2f25, helmet: 0x2b2b2b, vest: 0x8a5a1a, shoulder: 0xc77d1a, vary: true, mask: 0x2a2520, scarf: 0xa89a74, cap: 0x4a3f2c,
       heads: ["helmet|mask|glasses", "beanie|beard", "shemagh|mask", "helmet|stubble"], kit: ["rockets", "grenades"], kitOpt: ["holster", "antenna", "canteen"] },
     warlord: { uniform: 0x2a2f38, pants: 0x1a1d22, helmet: 0x0e0e10, vest: 0x15171b, shoulder: 0xd49a1a, scale: 2.1, pack: 0xd49a1a }
   };
@@ -2798,7 +3063,85 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
   }
 
   // area damage to enemies (player explosives); ignores armour
+  // ---- cooked-off turrets: some destroyed tanks have their turret catch fire, then a few seconds later it is blasted
+  // straight up (ammunition cook-off), tumbles through the air and crashes back down next to the wreck.
+  const turretFx = [], turretWrecks = [];
+  const TURRET_CHANCE = 0.45;
+  const _tw = new THREE.Vector3();
+  function startTurretFire(u) {
+    const tur = u.model.turret;
+    if (!tur || u.def.boss || Math.random() > TURRET_CHANCE) return;
+    turretFx.push({ u, tur, t: 0, delay: rnd(3.2, 5.5), phase: 0, acc: 0, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0, base: tur.rotation.clone(), bpos: tur.position.clone(), bounces: 0, rest: 0 });
+  }
+  function updateTurrets(dt) {
+    for (let i = turretFx.length - 1; i >= 0; i--) {
+      const f = turretFx[i], tur = f.tur;
+      f.t += dt;
+      if (f.phase === 0) { // burning: flames and smoke from the hatch, growing; shudders just before the blast
+        tur.matrixAutoUpdate = true;
+        tur.getWorldPosition(_tw);
+        const k = Math.min(1, f.t / f.delay);
+        f.acc += dt * (14 + 40 * k);
+        while (f.acc >= 1) {
+          f.acc -= 1;
+          spawnFx(_tw.x + rnd(-0.5, 0.5), _tw.y + 0.7, _tw.z + rnd(-0.5, 0.5), Math.random() < 0.5 ? 0xff7a1a : 0xffc04a, 1, 1.2 + 2 * k, 0.28 + 0.25 * k, 0.55, -3);
+          if (Math.random() < 0.6) puff(_tw.x + rnd(-0.4, 0.4), _tw.y + 1.0, _tw.z + rnd(-0.4, 0.4), 0x1d1d1d, 1.0 + k, 1);
+        }
+        if (f.delay - f.t < 0.8) { const j = (0.8 - (f.delay - f.t)) * 0.05; tur.rotation.set(f.base.x + rnd(-j, j), f.base.y + rnd(-j, j), f.base.z + rnd(-j, j)); tur.position.y = f.bpos.y + rnd(0, j * 1.5); }
+        if (f.t >= f.delay) { // cook-off: the turret leaves the hull
+          scene.attach(tur);
+          tur.matrixAutoUpdate = true;
+          tur.getWorldPosition(_tw);
+          const a = rnd(0, Math.PI * 2), s = rnd(1.5, 4);
+          f.vx = Math.cos(a) * s; f.vz = Math.sin(a) * s; f.vy = rnd(19, 25);
+          f.sx = rnd(-3, 3); f.sy = rnd(-4, 4); f.sz = rnd(-3, 3);
+          spawnFx(_tw.x, _tw.y, _tw.z, 0xff8a1f, 40, 14, 0.3, 0.9);
+          spawnFx(_tw.x, _tw.y, _tw.z, 0xffe39a, 18, 18, 0.18, 0.5);
+          puff(_tw.x, _tw.y + 0.5, _tw.z, 0x222222, 2.4, 10);
+          flashAt(_tw, 2.2);
+          sfxAt("explosion", _tw.x, _tw.z, { size: 1.6, vol: 1.7, important: true });
+          if (Math.hypot(_tw.x - camPos.x, _tw.z - camPos.z) < 45) shake = Math.min(1, shake + 0.35);
+          f.phase = 1;
+        }
+      } else if (f.phase === 1) { // ballistic flight, still burning
+        f.vy -= 18 * dt;
+        tur.position.x += f.vx * dt; tur.position.y += f.vy * dt; tur.position.z += f.vz * dt;
+        tur.rotation.x += f.sx * dt; tur.rotation.y += f.sy * dt; tur.rotation.z += f.sz * dt;
+        f.acc += dt * 30;
+        while (f.acc >= 1) { f.acc -= 1; spawnFx(tur.position.x, tur.position.y, tur.position.z, 0xff7a1a, 1, 1.5, 0.3, 0.45, -2); puff(tur.position.x, tur.position.y, tur.position.z, 0x1d1d1d, 1.1, 1); }
+        const gy = vgy(tur.position.x, tur.position.z) + 0.9;
+        if (f.vy < 0 && tur.position.y <= gy) {
+          tur.position.y = gy;
+          if (f.bounces === 0) { // first impact: crash
+            explode(tur.position.x, gy, tur.position.z, 4.5, 140, "turret");
+            crushTrees(tur.position.x, tur.position.z, 3);
+            puff(tur.position.x, 0.5, tur.position.z, 0x7b6a48, 2.2, 8);
+            spawnDebris("chunk", tur.position.x, gy + 0.5, tur.position.z, 8, 7);
+            if (Math.hypot(tur.position.x - camPos.x, tur.position.z - camPos.z) < 45) shake = Math.min(1, shake + 0.45);
+          }
+          f.bounces++;
+          if (f.bounces >= 3 || Math.abs(f.vy) < 4) { f.phase = 2; f.rest = 0; }
+          else { f.vy = -f.vy * 0.28; f.vx *= 0.4; f.vz *= 0.4; f.sx *= 0.4; f.sy *= 0.4; f.sz *= 0.4; }
+        }
+      } else { // settles at a tilt, burns on for a while, then is left as part of the wreck
+        f.rest += dt;
+        tur.rotation.x += (Math.round(tur.rotation.x / Math.PI) * Math.PI + 0.12 - tur.rotation.x) * Math.min(1, dt * 6);
+        tur.rotation.z += (Math.round(tur.rotation.z / Math.PI) * Math.PI - 0.1 - tur.rotation.z) * Math.min(1, dt * 6);
+        tur.position.y += (vgy(tur.position.x, tur.position.z) + 0.8 - tur.position.y) * Math.min(1, dt * 6);
+        f.acc += dt * 10;
+        while (f.acc >= 1) { f.acc -= 1; spawnFx(tur.position.x + rnd(-0.4, 0.4), tur.position.y + 0.5, tur.position.z + rnd(-0.4, 0.4), 0xff7a1a, 1, 1, 0.3, 0.5, -3); puff(tur.position.x, tur.position.y + 0.8, tur.position.z, 0x1d1d1d, 1.0, 1); }
+        if (f.rest > 9) { turretWrecks.push(tur); turretFx.splice(i, 1); }
+      }
+    }
+  }
+  function clearTurrets() {
+    for (const f of turretFx) if (f.phase > 0) scene.remove(f.tur);
+    for (const t of turretWrecks) scene.remove(t);
+    turretFx.length = 0; turretWrecks.length = 0;
+  }
+
   function explode(x, y, z, radius, dmg, src) {
+    addBlastMark(x, y, z, Math.max(1.2, radius * 0.7));
     spawnFx(x, y, z, 0xff8a1f, 28, 12, 0.2, 0.9);
     spawnFx(x, y, z, 0xffd27a, 12, 16, 0.12, 0.5);
     puff(x, y, z, 0x333333, 1.8, 6);
@@ -3541,6 +3884,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
         u.model.root.traverse((o) => {
           if (o.isMesh) o.material = mat(0x1a1a1a);
         });
+        startTurretFire(u);
       }
       if (u.def.boss) {
         cue("bossDie");
@@ -5185,16 +5529,14 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
       hemi.color.setHex(0x8fa6d6);
       hemi.groundColor.setHex(0x1e2a1c);
       hemi.intensity = 2.0;
-      sun.color.setHex(0xaac0ff);
-      sun.intensity = 0.9;
+      setSun(0xaac0ff, 0.9);
       renderer.toneMappingExposure = 1.55;
       scene.fog.color.setHex(0x0b1424);
     }
     player.x = tx; // keeps the sun's shadow box on what the camera is looking at
     player.z = tz + 20;
     if (player.model) player.model.root.visible = false;
-    sun.position.set(player.x - 45, 85, player.z + 30);
-    sun.target.position.set(player.x, 0, player.z);
+    placeSun();
     skyMesh.position.copy(camera.position); // sky dome and stars travel with the camera
     stars.position.copy(camera.position);
     moon.visible = false; // the moon is parked at the origin otherwise: a giant white ball on the field
@@ -5209,7 +5551,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     G.piloting = false;
     for (const u of [...G.friends, ...G.enemies, ...G.corpses]) { scene.remove(u.model.root); dropJammer(u); }
     for (const p of G.pickups) scene.remove(p.g);
-    G.friends = []; G.enemies = []; G.corpses = []; G.pickups = []; G.spawnQueue = [];
+    G.friends = []; G.enemies = []; G.corpses = []; clearTurrets(); G.pickups = []; G.spawnQueue = [];
     G.boss = null;
     if (player.wp) resetLoadout();
     setVision(0);
@@ -5254,8 +5596,7 @@ float gfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
     camera.fov = apcSight() ? targetFov : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 12);
     camera.updateProjectionMatrix();
 
-    sun.position.set(player.x - 45, 85, player.z + 30);
-    sun.target.position.set(player.x, 0, player.z);
+    placeSun();
     skyMesh.position.copy(camera.position);
     stars.position.copy(camera.position);
     moon.position.set(camera.position.x - 260, camera.position.y + 420, camera.position.z - 330);
@@ -5422,7 +5763,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     for (const p of G.pickups) scene.remove(p.g);
     G.friends = [];
     G.enemies = [];
-    G.corpses = [];
+    G.corpses = []; clearTurrets();
     G.pickups = [];
     G.boss = null;
     G.bossSpawned = false;
@@ -5446,7 +5787,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       spawnFriend(rnd(-20, 20), LINE_Z + 8);
     }
     G.waveState = "intermission";
-    G.timer = PREP;
+    G.timer = PREP_FIRST;
     G.waveIdx = -1;
     msg(LEVEL.night ? "NIGHT RAID — night vision (B) · drones (Q/F) · mines (T)" : LEVEL.drones ? "PREP TIME — mines (T) · crate (E) · tank + drones (Q/F)" : LEVEL.vehicle ? "AN APC IS WAITING — PRESS E" : "DEFEND THE LINE", 4);
   }
@@ -5621,8 +5962,69 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   $("lvGo").addEventListener("click", startSelected);
   document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => showPane("brief")));
 
+  // ---- graphics settings: live toggles for the heavy effects (saved with the other settings)
+  function applyGfx() {
+    sun.castShadow = gfx.shadows >= 1;
+    sunFar.castShadow = gfx.shadows >= 2;
+    renderer.shadowMap.enabled = gfx.shadows >= 1;
+    DETU.value = gfx.detail ? 1 : 0;
+    for (const m of matCache.values()) {
+      const dm = m.userData.det;
+      if (!dm) continue;
+      const rm = gfx.detail ? dm.rough : null;
+      if (m.roughnessMap !== rm) { m.roughnessMap = rm; m.normalMap = gfx.detail ? dm.normal : null; m.needsUpdate = true; }
+    }
+    scene.traverse((o) => { if (o.material && o.material.isMeshStandardMaterial) o.material.needsUpdate = true; });
+    renderer.setPixelRatio(pixelRatio());
+    if (!captureMode) resize();
+    if (worldBuilt) applyTheme(TH);
+  }
+  const GFX_ROWS = [
+    { k: "ao", label: "Ambient occlusion", opts: [[false, "Off"], [true, "On"]], note: "contact shadows · heavy" },
+    { k: "shadows", label: "Shadows", opts: [[0, "Off"], [1, "Near"], [2, "Full"]], note: "Full adds the far shadow cascade" },
+    { k: "detail", label: "Surface detail", opts: [[false, "Off"], [true, "On"]], note: "rough / scuffed materials" },
+    { k: "clouds", label: "Clouds", opts: [[false, "Off"], [true, "On"]], note: "" },
+    { k: "res", label: "Render scale", opts: [[0.6, "60%"], [0.8, "80%"], [1, "100%"]], note: "lower = faster" },
+    { k: "veg", label: "Grass density", opts: [[0.4, "Low"], [0.7, "Med"], [1, "High"]], note: "applies next mission" },
+  ];
+  const GFX_PRESETS = { Low: { ao: false, shadows: 1, clouds: false, detail: false, res: 0.8, veg: 0.4 }, Medium: { ao: false, shadows: 2, clouds: true, detail: true, res: 1, veg: 0.7 }, High: { ao: true, shadows: 2, clouds: true, detail: true, res: 1, veg: 1 } };
+  function buildGfxUi() {
+    const box = $("gfxBox");
+    if (!box || box.dataset.built) return;
+    box.dataset.built = "1";
+    const pre = document.createElement("div");
+    pre.className = "set";
+    pre.innerHTML = "<span>Quality preset</span><span class='gp'></span><span></span>";
+    for (const name of Object.keys(GFX_PRESETS)) {
+      const b = document.createElement("button");
+      b.className = "btn ghost sm";
+      b.textContent = name;
+      b.addEventListener("click", () => { Object.assign(gfx, GFX_PRESETS[name]); saveSettings(); applyGfx(); syncSettingsUi(); });
+      pre.querySelector(".gp").appendChild(b);
+    }
+    box.appendChild(pre);
+    for (const r of GFX_ROWS) {
+      const row = document.createElement("div");
+      row.className = "set";
+      row.innerHTML = `<span>${r.label}</span><button class="tog" data-k="${r.k}">${r.opts.map((o, i) => `<span data-i="${i}">${o[1]}</span>`).join("")}</button><span class="gn">${r.note}</span>`;
+      row.querySelector(".tog").addEventListener("click", () => {
+        const i = r.opts.findIndex((o) => o[0] === gfx[r.k]);
+        gfx[r.k] = r.opts[(i + 1) % r.opts.length][0];
+        saveSettings(); applyGfx(); syncSettingsUi();
+      });
+      box.appendChild(row);
+    }
+  }
+  function syncGfxUi() {
+    buildGfxUi();
+    for (const r of GFX_ROWS) {
+      const t = document.querySelector(`#gfxBox .tog[data-k="${r.k}"]`);
+      if (t) for (const sp of t.children) sp.classList.toggle("on", r.opts[+sp.dataset.i][0] === gfx[r.k]);
+    }
+  }
   // ---- settings UI
   function syncSettingsUi() {
+    syncGfxUi();
     $("setSens").value = SETTINGS.sens;
     $("setSensV").textContent = SETTINGS.sens.toFixed(2) + "×";
     $("setPad").value = SETTINGS.padSens;
@@ -5911,6 +6313,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       if (veh && Math.random() < dt * 6) puff(c.x + rnd(-1, 1), 2.2, c.z + rnd(-1, 1), 0x1a1a1a, 1.1, 1);
       if (c.deathT > (veh ? 2.5 : 3)) freezeCorpse(c, !veh);
     }
+    updateTurrets(dt);
 
     for (let i = G.pickups.length - 1; i >= 0; i--) {
       const p = G.pickups[i];
@@ -5944,11 +6347,115 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       fishMat.uniforms.aspect.value = camera.aspect;
       fishRT.setSize(Math.round(h * 1.1), Math.round(h * 1.1));
     } else {
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(pixelRatio());
       resize();
     }
   }
   // one frame of the game at a fixed time step; camHook(camera) can reposition the camera before drawing
+  // ------------------------------------------------------------ ambient occlusion
+  // scene -> multisampled HDR target (with a depth texture) -> screen-space AO from depth -> depth-aware blur that is also the
+  // final composite (AO x colour, then the usual tone mapping / sRGB). Off for night vision / thermal and with ?ao=0.
+  const AO_FORCED_OFF = params.get("ao") === "0";
+  const aoQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  aoQuad.frustumCulled = false;
+  const aoScene = new THREE.Scene();
+  aoScene.add(aoQuad);
+  const aoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const AO_VS = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+  const aoMat = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, toneMapped: false,
+    uniforms: { tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uRadius: { value: 1.0 } },
+    vertexShader: AO_VS,
+    fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D tDepth; uniform mat4 uProj, uProjInv; uniform vec2 uRes; uniform float uRadius;
+vec3 vp(vec2 uv){ float d = texture2D(tDepth, uv).x; vec4 v = uProjInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+void main(){
+  float d0 = texture2D(tDepth, vUv).x;
+  if (d0 > 0.99999) { gl_FragColor = vec4(1.0); return; }
+  vec2 t = 1.0 / uRes;
+  vec3 p = vp(vUv), px = vp(vUv + vec2(t.x, 0.0)), nx = vp(vUv - vec2(t.x, 0.0)), py = vp(vUv + vec2(0.0, t.y)), ny = vp(vUv - vec2(0.0, t.y));
+  vec3 dx = abs(px.z - p.z) < abs(p.z - nx.z) ? px - p : p - nx;
+  vec3 dy = abs(py.z - p.z) < abs(p.z - ny.z) ? py - p : p - ny;
+  vec3 n = normalize(cross(dx, dy));
+  vec3 tg = normalize(abs(n.y) < 0.99 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
+  vec3 bt = cross(n, tg);
+  float rot = ign(gl_FragCoord.xy) * 6.2831853, occ = 0.0, cnt = 0.0;
+  float rad = uRadius * clamp(-p.z * 0.06, 0.6, 2.2); // a little wider with distance so far AO still reads
+  for (int i = 0; i < 14; i++) {
+    float fi = float(i);
+    float a = rot + fi * 2.39996, r = sqrt((fi + 0.5) / 14.0);
+    vec3 dir = tg * (cos(a) * r) + bt * (sin(a) * r) + n * sqrt(max(0.0, 1.0 - r * r));
+    vec3 sp = p + dir * rad * mix(0.25, 1.0, fi / 14.0);
+    vec4 pr = uProj * vec4(sp, 1.0);
+    vec2 suv = pr.xy / pr.w * 0.5 + 0.5;
+    if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) continue;
+    float sz = vp(suv).z;
+    float diff = sz - sp.z;
+    float range = smoothstep(0.0, 1.0, rad / max(abs(p.z - sz), 1e-3));
+    occ += (diff > 0.025 * (1.0 + -p.z * 0.02) ? 1.0 : 0.0) * range;
+    cnt += 1.0;
+  }
+  float ao = 1.0 - occ / max(cnt, 1.0);
+  ao = mix(ao, 1.0, smoothstep(60.0, 150.0, -p.z)); // fades out with distance
+  gl_FragColor = vec4(ao, ao, ao, 1.0);
+}`
+  });
+  const aoComp = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false,
+    uniforms: { tColor: { value: null }, tAO: { value: null }, tDepth: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uNear: { value: 0.1 }, uFar: { value: 1600 }, uStrength: { value: 0.85 } },
+    vertexShader: AO_VS,
+    fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D tColor, tAO, tDepth; uniform vec2 uRes; uniform float uNear, uFar, uStrength;
+float lz(vec2 uv){ float d = texture2D(tDepth, uv).x; return (2.0 * uNear * uFar) / (uFar + uNear - (d * 2.0 - 1.0) * (uFar - uNear)); }
+void main(){
+  vec4 c = texture2D(tColor, vUv);
+  float zc = lz(vUv), sum = 0.0, wsum = 0.0;
+  vec2 t = 1.0 / uRes;
+  for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) {
+    vec2 uv = vUv + vec2(float(x), float(y)) * t * 1.5;
+    float w = exp(-abs(lz(uv) - zc) / (0.04 * zc + 0.05)) * (1.0 - 0.1 * float(abs(x) + abs(y)));
+    sum += texture2D(tAO, uv).x * w; wsum += w;
+  }
+  float ao = sum / max(wsum, 1e-4);
+  ao = mix(1.0, ao, uStrength);
+  gl_FragColor = vec4(c.rgb * ao, c.a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`
+  });
+  let aoRT = null, aoRT2 = null, aoW = 0, aoH = 0;
+  const _aoSz = new THREE.Vector2();
+  function aoSetup(w, h) {
+    if (aoRT) { aoRT.dispose(); aoRT2.dispose(); aoRT.depthTexture.dispose(); }
+    aoRT = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    aoRT.depthTexture = new THREE.DepthTexture(w, h);
+    aoRT2 = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
+    aoW = w; aoH = h;
+  }
+  function renderMain() {
+    if (AO_FORCED_OFF || !gfx.ao || nvOn || heatOn) { renderer.render(scene, camera); return; }
+    renderer.getDrawingBufferSize(_aoSz);
+    if (_aoSz.x !== aoW || _aoSz.y !== aoH) aoSetup(_aoSz.x, _aoSz.y);
+    renderer.setRenderTarget(aoRT);
+    renderer.render(scene, camera);
+    camera.updateMatrixWorld();
+    aoMat.uniforms.tDepth.value = aoRT.depthTexture;
+    aoMat.uniforms.uProj.value.copy(camera.projectionMatrix);
+    aoMat.uniforms.uProjInv.value.copy(camera.projectionMatrixInverse);
+    aoMat.uniforms.uRes.value.set(aoW, aoH);
+    aoQuad.material = aoMat;
+    renderer.setRenderTarget(aoRT2);
+    renderer.render(aoScene, aoCam);
+    aoComp.uniforms.tColor.value = aoRT.texture;
+    aoComp.uniforms.tAO.value = aoRT2.texture;
+    aoComp.uniforms.tDepth.value = aoRT.depthTexture;
+    aoComp.uniforms.uRes.value.set(aoW, aoH);
+    aoComp.uniforms.uNear.value = camera.near;
+    aoComp.uniforms.uFar.value = camera.far;
+    aoQuad.material = aoComp;
+    renderer.setRenderTarget(null);
+    renderer.render(aoScene, aoCam);
+  }
+
   function renderFrame(dt, camHook) {
     if (G.mode === "playing") update(dt);
     else updateFx(dt);
@@ -5962,7 +6469,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       renderer.render(scene, droneCam);
       renderer.setRenderTarget(null);
       renderer.render(fishScene, fishOrtho);
-    } else renderer.render(scene, camera);
+    } else renderMain();
     return canvas.style.filter || "";
   }
 
@@ -5990,7 +6497,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
       renderer.render(scene, droneCam);
       renderer.setRenderTarget(null);
       renderer.render(fishScene, fishOrtho);
-    } else renderer.render(scene, camera);
+    } else renderMain();
   }
 
   // -------------------------------------------------------------------- init
@@ -5998,6 +6505,7 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
   G.nextLevel = startIdx;
   let worldBuilt = false;
   player.model = addSoldierModel(PLAYER_LOOK);
+  applyGfx();
   resize();
   if (params.has("auto")) { // straight into a level: build that one
     TH = THEMES[LEVELS[startIdx].theme];
@@ -6014,5 +6522,5 @@ GRID ${pad3(pilot.x + 100)}-${pad3(-pilot.z + 300)}`;
     begin(startIdx);
   }
 
-  window.__g = { damageUnit, vehs, CRATES, fallingBits, treeData, debris, breakCover, setCapture, renderFrame, begin, openMenu, menuBackdrop, togglePilot, toggleVehicle, launchStrike, LEVELS, keys, get renderer() { return renderer; }, surfaces, mouse, jav, missiles, groundY, setVision, toggleNV, nv: () => visionMode(), eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
+  window.__g = { turretFx, startTurretFire, damageUnit, vehs, CRATES, fallingBits, treeData, debris, breakCover, setCapture, renderFrame, begin, openMenu, menuBackdrop, togglePilot, toggleVehicle, launchStrike, LEVELS, keys, get renderer() { return renderer; }, surfaces, mouse, jav, missiles, groundY, setVision, toggleNV, nv: () => visionMode(), eDrones, launchEnemyDrone, covers, terrainY, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { pollPad(); update(d); } }, kit, grenades, mines, pad, WEAPONS, resupply, throwGrenade, placeMine, meleeSwing, setWeapon, get apc() { return apc; }, get pilot() { return pilot; }, strikeDrones, explode, killAll: () => { G.spawnQueue.length = 0; [...G.enemies].forEach((e) => killUnit(e)); }, G, player, camera, scene, setOrder, ENEMY_TYPES, spawnEnemy, spawnFriend, startWave, firstPerson: () => (firstPerson = !firstPerson) };
 })();

@@ -57,7 +57,105 @@
   // ======================================================================= TREES (instanced geometry)
   // returns { trunk, foliage } geometries. Foliage vertex colours = leaf2/leaf1 ratio on upper tiers so one
   // material (colour leaf1, vertexColors) paints both greens; underside tiers are darker.
-  function treeGeos(leaf1, leaf2) {
+  // temperate broadleaf tree (oak-like): a forked trunk, spreading limbs with side branches and twigs, and a crown of puffy
+  // leaf clusters. bare = true gives the winter version (same skeleton plus extra twigs, no leaves). Returns { trunk, foliage }.
+  function treeGeos(leaf1, leaf2, bare) {
+    const R = rng(11);
+    const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+    const wood = [], tips = [];
+    const barkC = bare ? 0x5b5148 : 0x5a4129, barkD = bare ? 0x463e37 : 0x45311e;
+    // tapered limb from a to b (radius r0 at a, r1 at b)
+    function limb(a, b, r0, r1, c, seg) {
+      const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+      const g = new THREE.CylinderGeometry(r1, r0, len, seg || 6, 1, true); // open-ended: the ends are hidden inside the next limb
+      g.translate(0, len / 2, 0);
+      g.applyQuaternion(q.setFromUnitVectors(up, d.normalize()));
+      g.translate(a.x, a.y, a.z);
+      wood.push({ g, c, camo: 0.2 });
+    }
+    // trunk: slightly leaning, flared at the base with a couple of roots
+    const T0 = new THREE.Vector3(0, -0.15, 0), T1 = new THREE.Vector3(0.12, 1.6, 0.05), T2 = new THREE.Vector3(0.05, 3.1, -0.08);
+    limb(T0, T1, 0.5, 0.32, barkD, 9);
+    limb(T1, T2, 0.32, 0.24, barkC, 8);
+    for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5; limb(new THREE.Vector3(Math.cos(a) * 0.62, -0.05, Math.sin(a) * 0.62), new THREE.Vector3(Math.cos(a) * 0.18, 0.7, Math.sin(a) * 0.18), 0.1, 0.2, barkD, 5); }
+    // recursive branching: each limb forks into 2-3 smaller ones; ends become leaf (or twig) tips
+    function grow(from, dir, len, rad, depth) {
+      const to = from.clone().addScaledVector(dir, len);
+      limb(from, to, rad, rad * 0.62, depth > 1 ? barkC : barkD, depth > 1 ? 5 : 6);
+      if (depth === 0 || len < 0.55) { tips.push(to.clone()); return; }
+      const mid = from.clone().lerp(to, 0.55);
+      const n = 2;
+      for (let i = 0; i < n; i++) {
+        const dd = dir.clone();
+        dd.x += (R() - 0.5) * 1.1; dd.z += (R() - 0.5) * 1.1; dd.y += (R() - 0.35) * 0.55;
+        dd.normalize();
+        grow(i === 0 ? to : mid, dd, len * (0.62 + R() * 0.16), rad * 0.62, depth - 1);
+      }
+    }
+    const nMain = 5;
+    for (let i = 0; i < nMain; i++) {
+      const a = (i / nMain) * Math.PI * 2 + R() * 0.7, up_ = 0.62 + R() * 0.22;
+      const dir = new THREE.Vector3(Math.cos(a) * (1 - up_ * 0.5), up_, Math.sin(a) * (1 - up_ * 0.5)).normalize();
+      grow(i < 2 ? T2.clone() : T1.clone().lerp(T2, 0.5 + R() * 0.5), dir, 2.3 + R() * 0.8, 0.19, 2);
+    }
+    grow(T2.clone(), new THREE.Vector3(0.1, 1, 0.05).normalize(), 1.9, 0.16, 1); // leader
+    if (bare) { // winter: fine twig fans at every tip so the crown still reads as a dense network of branches
+      const tw = tips.slice();
+      for (const t of tw) for (let i = 0; i < 3; i++) {
+        const dd = new THREE.Vector3((R() - 0.5) * 1.6, 0.3 + R() * 0.9, (R() - 0.5) * 1.6).normalize();
+        limb(t, t.clone().addScaledVector(dd, 0.7 + R() * 0.5), 0.03, 0.012, barkC, 4);
+      }
+    }
+    const trunk = merge(wood);
+
+    // foliage: puffy lumpy clusters around each tip (+ a few inner ones), smooth radial normals, light on top / dark beneath
+    let foliage;
+    if (bare) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
+      g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+      g.setIndex([0, 1, 2]);
+      g.computeBoundingSphere();
+      foliage = g;
+    } else {
+      const c1 = new THREE.Color(leaf1), c2 = new THREE.Color(leaf2);
+      const ratio = new THREE.Color(c2.r / Math.max(0.02, c1.r), c2.g / Math.max(0.02, c1.g), c2.b / Math.max(0.02, c1.b));
+      const base = new THREE.IcosahedronGeometry(1, 1); // 80 tris, vertices are not shared so each is displaced independently below
+      const BP = base.attributes.position, bn = BP.count;
+      const pick = tips.slice().sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x)).filter((_, i, arr) => i % Math.ceil(arr.length / 9) === 0); // ~9 tips spread round the crown
+      const centres = pick.map((t) => t.clone().add(new THREE.Vector3((R() - 0.5) * 0.5, 0.3, (R() - 0.5) * 0.5)));
+      for (let i = 0; i < 3; i++) centres.push(new THREE.Vector3((R() - 0.5) * 2.2, 4.3 + R() * 1.4, (R() - 0.5) * 2.2)); // fills the middle of the crown
+      const P = new Float32Array(centres.length * bn * 3), N = new Float32Array(centres.length * bn * 3), C = new Float32Array(centres.length * bn * 3);
+      const v = new THREE.Vector3(), col = new THREE.Color();
+      const topY = 8.2;
+      centres.forEach((cc, ci) => {
+        const rad = 1.5 + R() * 0.7, ph = R() * 9, mixF = R();
+        const sq = 0.72 + R() * 0.2; // slightly flattened
+        for (let i = 0; i < bn; i++) {
+          v.fromBufferAttribute(BP, i);
+          const nx = v.x, ny = v.y, nz = v.z;
+          const lump = 1 + Math.sin(nx * 3.1 + ph) * 0.16 + Math.sin(ny * 2.7 + ph * 1.3) * 0.14 + Math.sin(nz * 3.7 + ph * 0.7) * 0.12;
+          const o = (ci * bn + i) * 3;
+          P[o] = cc.x + nx * rad * lump; P[o + 1] = cc.y + ny * rad * lump * sq; P[o + 2] = cc.z + nz * rad * lump;
+          const nl = Math.hypot(nx, ny * 0.8 + 0.25, nz) || 1; // normals tilt upward so the crown reads as one soft mass
+          N[o] = nx / nl; N[o + 1] = (ny * 0.8 + 0.25) / nl; N[o + 2] = nz / nl;
+          const hgt = Math.min(1, Math.max(0, (P[o + 1] - 2.8) / (topY - 2.8)));
+          const sh = 0.55 + hgt * 0.5 + ny * 0.22 + (R() - 0.5) * 0.08;
+          col.set(1, 1, 1).lerp(ratio, Math.min(1, mixF * 0.8 + hgt * 0.35));
+          C[o] = col.r * sh; C[o + 1] = col.g * sh; C[o + 2] = col.b * sh;
+        }
+      });
+      foliage = new THREE.BufferGeometry();
+      foliage.setAttribute("position", new THREE.BufferAttribute(P, 3));
+      foliage.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+      foliage.setAttribute("color", new THREE.BufferAttribute(C, 3));
+      foliage.computeBoundingSphere();
+    }
+    return { trunk, foliage };
+  }
+  // the old conifer, kept for reference / other levels if wanted
+  function pineGeos(leaf1, leaf2) {
     const R = rng(7);
     const c1 = new THREE.Color(leaf1), c2 = new THREE.Color(leaf2);
     const ratio = new THREE.Color(c2.r / Math.max(0.02, c1.r), c2.g / Math.max(0.02, c1.g), c2.b / Math.max(0.02, c1.b));
@@ -478,5 +576,5 @@
     return { bag, plank, brick, chunk, slab, leaf };
   }
 
-  global.PropRig = { rng, GLASS, windowFrame, glassShards, groundShards, jambDoor, furniture, chimneyTop, rafters, awning, waterTank, rubblePile, debrisSet, drone, treeGeos, deadTreeGeo, rockGeo, sandbagGeo, crateGeo, tentGeo, flagGeo, flagCloth, mastGeo, mastLamps, wreckGeo, brokenWall, rubbleGeo, mat: PM, metal: PM_METAL, version: 1 };
+  global.PropRig = { rng, GLASS, windowFrame, glassShards, groundShards, jambDoor, furniture, chimneyTop, rafters, awning, waterTank, rubblePile, debrisSet, drone, treeGeos, pineGeos, deadTreeGeo, rockGeo, sandbagGeo, crateGeo, tentGeo, flagGeo, flagCloth, mastGeo, mastLamps, wreckGeo, brokenWall, rubbleGeo, mat: PM, metal: PM_METAL, version: 1 };
 })(window);

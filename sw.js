@@ -1,6 +1,6 @@
 // Service worker: makes the game installable and playable offline.
 // Network-first, so a new deploy is picked up straight away; the cache is the fallback when offline.
-const CACHE = "defender-v8";
+const CACHE = "defender-v13";
 const CORE = [
   "./",
   "index.html",

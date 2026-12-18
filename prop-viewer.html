@@ -44,7 +44,9 @@
   const SETS = {
     drones() { for (const [i, c] of [0xff4136, 0xffd500, 0xd32b2b].entries()) { const d = PropRig.drone(c, 4); d.root.position.set((i - 1) * 4.5, 3, 0); d.root.rotation.y = 0.6; world.add(d.root); } },
     trees() {
-      const { trunk, foliage } = PropRig.treeGeos(LEAF1, LEAF2), fm = new THREE.MeshStandardMaterial({ color: LEAF1, vertexColors: true, roughness: 1 });
+      const lc = (h, k, m) => new THREE.Color(h).lerp(new THREE.Color(m), k).getHex(), L1 = lc(LEAF1, 0.34, 0x5f9a3a), L2 = lc(LEAF2, 0.3, 0xa6b845);
+      const { trunk, foliage } = PropRig.treeGeos(L1, L2), fm = new THREE.MeshStandardMaterial({ color: L1, vertexColors: true, roughness: 0.95 });
+      { const b = PropRig.treeGeos(L1, L2, true); for (let i = 0; i < 3; i++) { add(b.trunk, PropRig.mat, -16 - i * 7, 0, 4 - i * 2, i).scale.setScalar(0.9 + i * 0.2); } } // winter (bare) versions
       for (let i = 0; i < 9; i++) { const s = 0.8 + (i % 3) * 0.3, x = (i % 3 - 1) * 8, z = ((i / 3) | 0) * -8 + 4; const t = add(trunk, PropRig.mat, x, 0, z, i); t.scale.setScalar(s); const f = add(foliage, fm, x, 0, z, i); f.scale.setScalar(s); }
       add(PropRig.deadTreeGeo(), PropRig.mat, 14, 0, 4);
     },
